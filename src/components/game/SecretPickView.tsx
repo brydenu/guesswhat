@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import { AlertCircle, CheckCircle2, Loader2, Lock } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import type { Tables } from '../../types/database';
+
+type MatchCardRow = Tables<'match_cards'>;
+
+interface SecretPickViewProps {
+  matchId: number;
+  cards: MatchCardRow[];
+  urls: Record<string, string>;
+  mySecretCardId: number | null;
+  opponentName: string;
+  onPicked: (cardId: number) => void;
+}
+
+export default function SecretPickView({
+  matchId,
+  cards,
+  urls,
+  mySecretCardId,
+  opponentName,
+  onPicked,
+}: SecretPickViewProps) {
+  const [selectedId, setSelectedId] = useState<number | null>(mySecretCardId);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isLocked = mySecretCardId !== null;
+
+  const handleConfirm = async () => {
+    if (!selectedId) return;
+    setSubmitting(true);
+    setError(null);
+
+    const { error: rpcErr } = await supabase.rpc('pick_secret_card', {
+      p_match_id: matchId,
+      p_match_card_id: selectedId,
+    });
+
+    if (rpcErr) {
+      setError(rpcErr.message);
+      setSubmitting(false);
+      return;
+    }
+
+    onPicked(selectedId);
+    setSubmitting(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-3xl border-2 border-cobalt/40 bg-card-paper p-6 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-soft px-3 py-1 text-xs font-bold text-cobalt-dark">
+              <Lock className="h-3.5 w-3.5" />
+              Secret Selection Phase
+            </span>
+            <h1 className="mt-2 text-2xl font-bold text-ink">Pick Your Secret Character</h1>
+            <p className="mt-1 text-sm text-ink-muted">
+              Choose the card {opponentName} will have to guess. Your choice stays hidden on the
+              server.
+            </p>
+          </div>
+
+          {isLocked ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-sage/30 bg-sage-soft px-4 py-3 text-xs font-bold text-sage">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>Locked in! Waiting for {opponentName} to pick...</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!selectedId || submitting}
+              onClick={() => void handleConfirm()}
+              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-button-coral)] transition hover:bg-coral-dark disabled:opacity-50"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              Lock In Secret Card
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-coral/30 bg-coral-soft px-3.5 py-2.5 text-xs font-semibold text-coral-dark">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {cards.map((card) => {
+          const isChosen = (mySecretCardId ?? selectedId) === card.id;
+          const url = urls[card.storage_path_snapshot];
+
+          return (
+            <button
+              key={card.id}
+              type="button"
+              disabled={isLocked || submitting}
+              onClick={() => setSelectedId(card.id)}
+              className={`overflow-hidden rounded-2xl border-2 text-left transition ${
+                isChosen
+                  ? 'border-coral bg-coral-soft ring-2 ring-coral/30 -translate-y-0.5'
+                  : 'border-border-warm bg-card-paper hover:border-cobalt/60'
+              } disabled:cursor-default`}
+            >
+              <div className="aspect-square bg-tabletop">
+                {url ? (
+                  <img
+                    src={url}
+                    alt={card.label_snapshot}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-ink-muted">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  </div>
+                )}
+              </div>
+              <p className="truncate px-2 py-2 text-center text-xs font-bold text-ink">
+                {card.label_snapshot}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

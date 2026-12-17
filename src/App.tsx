@@ -1,0 +1,148 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import AppShell from './components/AppShell';
+import ProtectedRoute from './components/ProtectedRoute';
+import { AuthProvider } from './contexts/AuthContext';
+import { RealtimeNotificationsProvider } from './contexts/RealtimeNotificationsContext';
+import AuthCallbackPage from './pages/AuthCallbackPage';
+import AuthPage from './pages/AuthPage';
+import BoardDetailPage from './pages/BoardDetailPage';
+import BoardEditorPage from './pages/BoardEditorPage';
+import BoardsPage from './pages/BoardsPage';
+import FriendsPage from './pages/FriendsPage';
+import HomePage from './pages/HomePage';
+import LibraryPage from './pages/LibraryPage';
+import OnboardingPage from './pages/OnboardingPage';
+import PlayPage from './pages/PlayPage';
+import ProfilePage from './pages/ProfilePage';
+import RoomPage from './pages/RoomPage';
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RealtimeNotificationsProvider>
+        <Routes>
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute allowWithoutUsername>
+                <OnboardingPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/"
+            element={
+              <AppShell>
+                <HomePage />
+              </AppShell>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <ProfilePage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/library"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <LibraryPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/boards"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <BoardsPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/boards/new"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <BoardEditorPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/boards/:id"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <BoardDetailPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/boards/:id/edit"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <BoardEditorPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/friends"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <FriendsPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/play"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <PlayPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/room/:code"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <RoomPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </RealtimeNotificationsProvider>
+    </AuthProvider>
+  );
+}
