@@ -1,4 +1,8 @@
-import { processSquareImage } from './validation';
+import {
+  DEFAULT_SQUARE_CROP,
+  processSquareImage,
+  type SquareCropParams,
+} from './validation';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_SOURCE_FILE_BYTES = 15 * 1024 * 1024; // 15 MB pre-compression safety cap
@@ -37,13 +41,16 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
-export async function prepareCardImage(file: File): Promise<ProcessedCardImage> {
+export async function prepareCardImage(
+  file: File,
+  crop: SquareCropParams = DEFAULT_SQUARE_CROP
+): Promise<ProcessedCardImage> {
   const validationError = validateImageFile(file);
   if (validationError) {
     throw new Error(validationError);
   }
 
-  const processed = await processSquareImage(file, 512, 0.85);
+  const processed = await processSquareImage(file, 512, 0.85, crop);
   const previewUrl = URL.createObjectURL(processed.blob);
   return {
     ...processed,

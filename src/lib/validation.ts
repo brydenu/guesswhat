@@ -18,18 +18,56 @@ export function validateUsername(raw: string): string | null {
   return null;
 }
 
+export interface SquareCropParams {
+  /** Zoom factor from 1 (fit shortest side) to 2.5 */
+  zoom: number;
+  /** Horizontal pan normalized to [-1, 1] where 0 is centered */
+  offsetX: number;
+  /** Vertical pan normalized to [-1, 1] where 0 is centered */
+  offsetY: number;
+}
+
+export const DEFAULT_SQUARE_CROP: SquareCropParams = {
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
+
 /**
- * Center-crops an image file to a square and compresses it to WebP (with JPEG fallback).
+ * Computes the exact source square crop rectangle for a given image size and crop parameters.
+ * Shared by ImageCropModal and processSquareImage so the preview matches the saved card 1:1.
+ */
+export function computeSquareCropRect(
+  imgWidth: number,
+  imgHeight: number,
+  crop: SquareCropParams = DEFAULT_SQUARE_CROP
+): { sx: number; sy: number; side: number; maxPanX: number; maxPanY: number } {
+  const zoom = Math.min(2.5, Math.max(1, crop.zoom || 1));
+  const offsetX = Math.min(1, Math.max(-1, crop.offsetX || 0));
+  const offsetY = Math.min(1, Math.max(-1, crop.offsetY || 0));
+
+  const baseSide = Math.min(imgWidth, imgHeight);
+  const side = baseSide / zoom;
+  const maxPanX = Math.max(0, (imgWidth - side) / 2);
+  const maxPanY = Math.max(0, (imgHeight - side) / 2);
+
+  const sx = (imgWidth - side) / 2 + offsetX * maxPanX;
+  const sy = (imgHeight - side) / 2 + offsetY * maxPanY;
+
+  return { sx, sy, side, maxPanX, maxPanY };
+}
+
+/**
+ * Crops an image file to a square (using optional pan/zoom crop params) and compresses it to WebP (with JPEG fallback).
  */
 export async function processSquareImage(
   file: File,
   size = 512,
-  quality = 0.86
+  quality = 0.86,
+  crop: SquareCropParams = DEFAULT_SQUARE_CROP
 ): Promise<{ blob: Blob; ext: 'webp' | 'jpg'; mimeType: 'image/webp' | 'image/jpeg' }> {
   const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const sx = Math.floor((bitmap.width - side) / 2);
-  const sy = Math.floor((bitmap.height - side) / 2);
+  const { sx, sy, side } = computeSquareCropRect(bitmap.width, bitmap.height, crop);
 
   const canvas = document.createElement('canvas');
   canvas.width = size;

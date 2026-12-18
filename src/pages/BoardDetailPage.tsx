@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, Loader2, Pencil, Play, Share2, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CopyPlus, Loader2, Pencil, Play, Share2, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSignedImageUrls } from '../hooks/useSignedImageUrls';
+import { cloneBoard } from '../lib/boards';
 import { supabase } from '../lib/supabase';
 import { VisibilityBadge } from './BoardsPage';
 
@@ -33,6 +34,7 @@ export default function BoardDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [cloning, setCloning] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -131,6 +133,19 @@ export default function BoardDetailPage() {
     }
   };
 
+  const handleClone = async () => {
+    if (!board || !user || cloning) return;
+    setCloning(true);
+    setError(null);
+    try {
+      const clonedId = await cloneBoard(board.id, user.id);
+      navigate(`/boards/${clonedId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not duplicate board.');
+      setCloning(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -215,6 +230,21 @@ export default function BoardDetailPage() {
               <Play className="h-4 w-4" />
               Play This Board
             </Link>
+          )}
+          {user && (
+            <button
+              type="button"
+              disabled={cloning}
+              onClick={() => void handleClone()}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-border-warm bg-tabletop px-3.5 py-2.5 text-xs font-bold text-ink transition hover:border-cobalt hover:bg-tabletop-deep disabled:opacity-50"
+            >
+              {cloning ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CopyPlus className="h-3.5 w-3.5 text-cobalt" />
+              )}
+              {isOwner ? 'Duplicate' : 'Clone to My Boards'}
+            </button>
           )}
           {isOwner && (
             <>

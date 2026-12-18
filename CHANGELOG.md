@@ -2,6 +2,22 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.0] - 2026-12-18
+
+### Phase E — Deck & Library QOL
+- **Interactive Drag & Zoom Face-Safe Square Cropper (`ImageCropModal`):**
+  - Added zero-dependency HTML5 Canvas cropper (`src/components/ImageCropModal.tsx`) with mouse/touch drag repositioning, `1.0×`–`2.5×` zoom slider and steppers, rule-of-thirds framing guide, and Reset control.
+  - Shared `computeSquareCropRect` and `SquareCropParams` (`src/lib/validation.ts`, `src/lib/imageProcessor.ts`) so the live preview matches the encoded `512×512` card pixel-for-pixel.
+  - Wired per-staged-item **Crop** buttons (plus thumbnail click-to-crop) and `initialFiles` ingestion into `ImageUploadModal`.
+- **Page-Level Drag-and-Drop Upload (`LibraryPage` & `BoardEditorPage`):**
+  - Dragging photo files anywhere over **Image Library** or **Board Editor** reveals a full-page drop overlay and opens `ImageUploadModal` pre-populated with the dropped files.
+  - Photos dropped onto **Board Editor** are automatically selected and added to the deck upon upload.
+- **Library Bulk Select Actions (`LibraryPage`):**
+  - Added a **Select** mode toggle with multi-select checkboxes, **Select / Deselect Visible**, and a sticky bulk action bar supporting **Add to Board**, **Add Tags**, and match-safe **Delete** (preserving storage files still referenced by `match_cards`).
+- **Duplicate / Clone Board (`src/lib/boards.ts`, `BoardsPage`, `BoardDetailPage`, `BoardEditorPage`):**
+  - Added one-click **Clone / Duplicate** actions on both `BoardsPage` and `BoardDetailPage` to copy any accessible board (yours, a friend's, or public) into a new private board owned by you.
+  - Updated `BoardEditorPage` to hydrate non-owned attached images from cloned boards so they display and reorder cleanly while editing.
+
 ## [0.4.0] - 2026-12-18
 
 ### Phase D — Instant Messaging, Async Turn Alerts & In-Game QOL

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  CopyPlus,
   Eye,
   Globe,
   Image as ImageIcon,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSignedImageUrls } from '../hooks/useSignedImageUrls';
+import { cloneBoard } from '../lib/boards';
 import { supabase } from '../lib/supabase';
 
 type BoardTab = 'mine' | 'friends' | 'public';
@@ -60,11 +62,13 @@ export function VisibilityBadge({ visibility }: { visibility: string }) {
 
 export default function BoardsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<BoardTab>('mine');
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [cloningId, setCloningId] = useState<number | null>(null);
 
   const loadBoards = useCallback(async () => {
     if (!user) return;
@@ -166,6 +170,19 @@ export default function BoardsPage() {
       setBoards((prev) => prev.filter((b) => b.id !== board.id));
     }
     setDeletingId(null);
+  };
+
+  const handleClone = async (board: BoardSummary) => {
+    if (!user || cloningId !== null) return;
+    setCloningId(board.id);
+    setError(null);
+    try {
+      const clonedId = await cloneBoard(board.id, user.id);
+      navigate(`/boards/${clonedId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to duplicate board.');
+      setCloningId(null);
+    }
   };
 
   return (
@@ -309,13 +326,29 @@ export default function BoardsPage() {
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-border-warm pt-3">
-                    <Link
-                      to={`/boards/${board.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-tabletop px-3 py-1.5 text-xs font-bold text-ink transition hover:bg-tabletop-deep"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      Preview
-                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        to={`/boards/${board.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-tabletop px-3 py-1.5 text-xs font-bold text-ink transition hover:bg-tabletop-deep"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Preview
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={cloningId === board.id}
+                        onClick={() => void handleClone(board)}
+                        title={isOwner ? 'Duplicate board' : 'Clone to My Boards'}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border-warm bg-card-paper px-2.5 py-1.5 text-xs font-bold text-ink transition hover:border-cobalt hover:text-cobalt-dark disabled:opacity-50"
+                      >
+                        {cloningId === board.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CopyPlus className="h-3.5 w-3.5" />
+                        )}
+                        Clone
+                      </button>
+                    </div>
 
                     {isOwner && (
                       <div className="flex items-center gap-1.5">

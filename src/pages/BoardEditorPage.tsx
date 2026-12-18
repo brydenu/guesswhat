@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -38,8 +46,12 @@ export default function BoardEditorPage() {
   const [coverImageId, setCoverImageId] = useState<number | null>(null);
 
   const [library, setLibrary] = useState<ImageRow[]>([]);
+  const [attachedImages, setAttachedImages] = useState<ImageRow[]>([]);
   const [search, setSearch] = useState('');
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
+  const [pageDragging, setPageDragging] = useState(false);
+  const dragDepthRef = useRef(0);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,7 +80,7 @@ export default function BoardEditorPage() {
     if (isEditing && boardId) {
       const { data: boardData, error: boardError } = await supabase
         .from('boards')
-        .select('*, board_images ( image_id, position )')
+        .select('*, board_images ( image_id, position, images ( * ) )')
         .eq('id', boardId)
         .eq('owner_id', user.id)
         .maybeSingle();
@@ -84,10 +96,16 @@ export default function BoardEditorPage() {
       setVisibility(boardData.visibility as Visibility);
       setCoverImageId(boardData.cover_image_id);
 
-      const ordered = [...((boardData.board_images ?? []) as Array<{ image_id: number; position: number }>)]
-        .sort((a, b) => a.position - b.position)
-        .map((row) => row.image_id);
-      setSelectedIds(ordered);
+      const rawItems = (boardData.board_images ?? []) as Array<{
+        image_id: number;
+        position: number;
+        images: ImageRow | null;
+      }>;
+      const sorted = [...rawItems].sort((a, b) => a.position - b.position);
+      setSelectedIds(sorted.map((row) => row.image_id));
+      setAttachedImages(
+        sorted.map((row) => row.images).filter((img): img is ImageRow => Boolean(img))
+      );
     }
 
     setLoading(false);
@@ -97,14 +115,20 @@ export default function BoardEditorPage() {
     void loadData();
   }, [loadData]);
 
-  const storagePaths = useMemo(() => library.map((img) => img.storage_path), [library]);
+  const storagePaths = useMemo(() => {
+    const set = new Set<string>();
+    for (const img of library) set.add(img.storage_path);
+    for (const img of attachedImages) set.add(img.storage_path);
+    return Array.from(set);
+  }, [library, attachedImages]);
   const { urls } = useSignedImageUrls(storagePaths);
 
   const libraryById = useMemo(() => {
     const map = new Map<number, ImageRow>();
+    for (const img of attachedImages) map.set(img.id, img);
     for (const img of library) map.set(img.id, img);
     return map;
-  }, [library]);
+  }, [library, attachedImages]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -235,6 +259,43 @@ export default function BoardEditorPage() {
     }
   };
 
+  const hasFilePayload = (e: DragEvent) =>
+    Array.from(e.dataTransfer.types ?? []).includes('Files');
+
+  const handlePageDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (uploadOpen || !hasFilePayload(e)) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setPageDragging(true);
+  };
+
+  const handlePageDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (uploadOpen || !hasFilePayload(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handlePageDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (uploadOpen || !hasFilePayload(e)) return;
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setPageDragging(false);
+    }
+  };
+
+  const handlePageDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (uploadOpen || !hasFilePayload(e)) return;
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setPageDragging(false);
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (files.length > 0) {
+      setDroppedFiles(files);
+      setUploadOpen(true);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -244,7 +305,29 @@ export default function BoardEditorPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div
+      onDragEnter={handlePageDragEnter}
+      onDragOver={handlePageDragOver}
+      onDragLeave={handlePageDragLeave}
+      onDrop={handlePageDrop}
+      className="relative space-y-6"
+    >
+      {/* Full-Page Drag-and-Drop Overlay */}
+      {pageDragging && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-cobalt/15 p-6 backdrop-blur-[2px]">
+          <div className="wg-surface flex max-w-md flex-col items-center gap-3 border-2 border-dashed border-cobalt px-8 py-10 text-center shadow-2xl">
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-cobalt-soft text-cobalt">
+              <Upload className="h-7 w-7" />
+            </div>
+            <p className="font-display text-lg font-bold text-ink">
+              Drop photos to add to this board
+            </p>
+            <p className="text-xs text-ink-muted">
+              Uploaded cards will automatically be selected and added to your deck.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
@@ -588,7 +671,12 @@ export default function BoardEditorPage() {
 
       <ImageUploadModal
         open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+        initialFiles={droppedFiles}
+        onConsumedInitialFiles={() => setDroppedFiles([])}
+        onClose={() => {
+          setUploadOpen(false);
+          setDroppedFiles([]);
+        }}
         onUploaded={(created) => {
           setLibrary((prev) => [...created, ...prev]);
           // Auto-select newly uploaded images for convenience!
