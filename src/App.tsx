@@ -17,6 +17,7 @@ import OnboardingPage from './pages/OnboardingPage';
 import PlayPage from './pages/PlayPage';
 import ProfilePage from './pages/ProfilePage';
 import RoomPage from './pages/RoomPage';
+import StatsPage from './pages/StatsPage';
 
 export default function App() {
   return (
@@ -116,6 +117,17 @@ export default function App() {
                 <ProtectedRoute>
                   <AppShell>
                     <FriendsPage />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/stats"
+              element={
+                <ProtectedRoute>
+                  <AppShell>
+                    <StatsPage />
                   </AppShell>
                 </ProtectedRoute>
               }

@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
+import CardPhoto from '../CardPhoto';
 
 interface CardZoomModalProps {
   open: boolean;
   label: string;
   imageUrl?: string;
+  imageUnavailable?: boolean;
+  hideName?: boolean;
   bottomBar?: ReactNode;
   onClose: () => void;
 }
@@ -14,17 +17,19 @@ export default function CardZoomModal({
   open,
   label,
   imageUrl,
+  imageUnavailable = false,
+  hideName = false,
   bottomBar,
   onClose,
 }: CardZoomModalProps) {
   const { mounted, state } = useAnimatedPresence(open, 200);
-  const [lastContent, setLastContent] = useState({ label, imageUrl });
+  const [lastContent, setLastContent] = useState({ label, imageUrl, imageUnavailable });
 
   useEffect(() => {
     if (open && label) {
-      setLastContent({ label, imageUrl });
+      setLastContent({ label, imageUrl, imageUnavailable });
     }
-  }, [open, label, imageUrl]);
+  }, [open, label, imageUrl, imageUnavailable]);
 
   useEffect(() => {
     if (!open) return;
@@ -62,18 +67,21 @@ export default function CardZoomModal({
           </button>
 
           <div className="aspect-square overflow-hidden rounded-sm bg-tabletop">
-            {lastContent.imageUrl && (
-              <img
-                src={lastContent.imageUrl}
-                alt={lastContent.label}
-                className="h-full w-full object-cover"
-              />
-            )}
+            <CardPhoto
+              src={lastContent.imageUrl}
+              alt={lastContent.label}
+              unavailable={lastContent.imageUnavailable}
+              showUnavailableLabel
+              iconSizeClass="h-7 w-7"
+              className="h-full w-full object-cover"
+            />
           </div>
 
-          <p className="py-2.5 text-center font-display text-lg font-bold text-ink sm:py-3 sm:text-xl">
-            {lastContent.label}
-          </p>
+          {!hideName && (
+            <p className="py-2.5 text-center font-display text-lg font-bold text-ink sm:py-3 sm:text-xl">
+              {lastContent.label}
+            </p>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   ChevronDown,
   Image,
   Layers,
@@ -47,6 +48,7 @@ export default function Navbar() {
     { to: '/boards', label: 'Boards', icon: Layers, badge: 0 },
     { to: '/library', label: 'Library', icon: Image, badge: 0 },
     { to: '/friends', label: 'Friends', icon: Users, badge: pendingFriendRequestsCount },
+    { to: '/stats', label: 'Stats', icon: BarChart3, badge: 0 },
   ];
 
   const handleSignOut = async () => {
@@ -145,6 +147,14 @@ export default function Navbar() {
                     className="wg-card wg-popover absolute right-0 top-11 z-50 w-48 p-1.5"
                   >
                     <Link
+                      to="/stats"
+                      onClick={() => setAccountOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-ink transition hover:bg-tabletop"
+                    >
+                      <BarChart3 className="h-4 w-4 text-ink-muted" />
+                      Stats &amp; History
+                    </Link>
+                    <Link
                       to="/profile"
                       onClick={() => setAccountOpen(false)}
                       className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-ink transition hover:bg-tabletop"
@@ -182,7 +192,7 @@ export default function Navbar() {
           aria-label="Mobile Navigation"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border-warm bg-card-paper/95 px-2 py-1.5 backdrop-blur-md md:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
             {navItems.map(({ to, label, icon: Icon, badge }) => (
               <NavLink
                 key={to}

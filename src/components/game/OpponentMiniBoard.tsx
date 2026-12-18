@@ -1,5 +1,5 @@
 import { Wifi, WifiOff } from 'lucide-react';
-import { getBorderShadeHex, normalizeHexColor } from '../../lib/color';
+import { getBorderShadeHex, hexToRgba, normalizeHexColor } from '../../lib/color';
 
 interface OpponentMiniBoardProps {
   opponentName: string;
@@ -68,8 +68,8 @@ export default function OpponentMiniBoard({
               className="flex h-7 w-4 items-end justify-center sm:h-8 sm:w-5"
             >
               <span
-                className={`wg-opp-tile block h-full w-full rounded-[2px] border ${
-                  isUp ? 'shadow-xs' : 'wg-opp-tile-down border-border-warm bg-tabletop-deep'
+                className={`wg-opp-tile block h-full w-full rounded-[2px] border-2 ${
+                  isUp ? 'shadow-xs' : 'wg-opp-tile-down'
                 }`}
                 style={
                   isUp
@@ -77,7 +77,10 @@ export default function OpponentMiniBoard({
                         backgroundColor: normalizedColor,
                         borderColor: borderShade,
                       }
-                    : undefined
+                    : {
+                        backgroundColor: hexToRgba(normalizedColor, 0.12),
+                        borderColor: normalizedColor,
+                      }
                 }
               />
             </div>

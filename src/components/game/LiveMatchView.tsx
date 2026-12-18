@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -41,12 +42,14 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { Tables } from '../../types/database';
 import CustomizePopover from '../CustomizePopover';
+import CardPhoto from '../CardPhoto';
 import CardZoomModal from './CardZoomModal';
 import FlipCard from './FlipCard';
 import GameOverModal from './GameOverModal';
 import GuessModal from './GuessModal';
 import OpponentMiniBoard from './OpponentMiniBoard';
 import SecretPickView from './SecretPickView';
+import SessionScorePill, { type SessionScore } from './SessionScorePill';
 
 type MatchRow = Tables<'matches'>;
 type MatchCardRow = Tables<'match_cards'>;
@@ -64,10 +67,12 @@ interface LiveMatchViewProps {
   match: MatchRow;
   cards: MatchCardRow[];
   urls: Record<string, string>;
+  failedPaths?: Set<string>;
   currentUserId: string;
   hostProfile: SeatProfile | null;
   guestProfile: SeatProfile | null;
   onlineUserIds: Set<string>;
+  sessionScore: SessionScore;
   onMatchUpdated: (updated: MatchRow) => void;
 }
 
@@ -75,10 +80,12 @@ export default function LiveMatchView({
   match,
   cards,
   urls,
+  failedPaths,
   currentUserId,
   hostProfile,
   guestProfile,
   onlineUserIds,
+  sessionScore,
   onMatchUpdated,
 }: LiveMatchViewProps) {
   const navigate = useNavigate();
@@ -104,8 +111,15 @@ export default function LiveMatchView({
   const [flippedIds, setFlippedIds] = useState<number[]>([]);
   const [undoHistory, setUndoHistory] = useState<number[][]>([]);
   const [mySecretCardId, setMySecretCardId] = useState<number | null>(null);
+  const [mySecondSecretCardId, setMySecondSecretCardId] = useState<number | null>(null);
   const [opponentSecretCardId, setOpponentSecretCardId] = useState<number | null>(null);
+  const [opponentSecondSecretCardId, setOpponentSecondSecretCardId] = useState<number | null>(null);
   const [hideSecret, setHideSecret] = useState(false);
+
+  // Live Turn Timer state
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const timeoutEnforcedForTurnRef = useRef<string | null>(null);
+  const timerBuzzPlayedForTurnRef = useRef<string | null>(null);
 
   // Events & Q&A / Chat
   const [events, setEvents] = useState<MatchEventRow[]>([]);
@@ -175,7 +189,10 @@ export default function LiveMatchView({
         .eq('match_id', match.id)
         .eq('user_id', currentUserId)
         .maybeSingle(),
-      supabase.from('match_secrets').select('user_id, secret_match_card_id').eq('match_id', match.id),
+      supabase
+        .from('match_secrets')
+        .select('user_id, secret_match_card_id, second_secret_match_card_id')
+        .eq('match_id', match.id),
       supabase
         .from('match_events')
         .select('*')
@@ -187,9 +204,15 @@ export default function LiveMatchView({
 
     if (secretsRes.data) {
       const mine = secretsRes.data.find((s) => s.user_id === currentUserId);
-      if (mine) setMySecretCardId(mine.secret_match_card_id);
+      if (mine) {
+        setMySecretCardId(mine.secret_match_card_id);
+        setMySecondSecretCardId(mine.second_secret_match_card_id);
+      }
       const theirs = secretsRes.data.find((s) => s.user_id !== currentUserId);
-      if (theirs) setOpponentSecretCardId(theirs.secret_match_card_id);
+      if (theirs) {
+        setOpponentSecretCardId(theirs.secret_match_card_id);
+        setOpponentSecondSecretCardId(theirs.second_secret_match_card_id);
+      }
     }
 
     if (eventsRes.data) setEvents(eventsRes.data);
@@ -236,6 +259,65 @@ export default function LiveMatchView({
   useEffect(() => {
     eventsEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [events.length]);
+
+  // Turn Timer countdown & optional server-verified auto_pass / forfeit enforcement
+  useEffect(() => {
+    if (
+      match.status !== 'playing' ||
+      match.game_mode !== 'structured' ||
+      !match.turn_timer_seconds ||
+      !match.turn_started_at
+    ) {
+      setSecondsLeft(null);
+      return;
+    }
+
+    const turnKey = `${match.id}:${match.turn_started_at}:${match.turn_phase}`;
+    const deadlineMs =
+      new Date(match.turn_started_at).getTime() + match.turn_timer_seconds * 1000;
+    const isClockOnMe =
+      match.turn_phase === 'answer'
+        ? match.current_turn_user_id !== currentUserId
+        : match.current_turn_user_id === currentUserId;
+
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+
+      if (remaining === 0) {
+        if (isClockOnMe && timerBuzzPlayedForTurnRef.current !== turnKey) {
+          timerBuzzPlayedForTurnRef.current = turnKey;
+          playWrongBuzzer();
+        }
+        if (
+          match.turn_timer_action !== 'soft' &&
+          timeoutEnforcedForTurnRef.current !== turnKey
+        ) {
+          timeoutEnforcedForTurnRef.current = turnKey;
+          void supabase
+            .rpc('enforce_turn_timeout', { p_match_id: match.id })
+            .then(({ data }) => {
+              if (data) onMatchUpdated(data);
+            });
+        }
+      }
+    };
+
+    tick();
+    const interval = window.setInterval(tick, 300);
+    return () => window.clearInterval(interval);
+  }, [
+    match.id,
+    match.status,
+    match.game_mode,
+    match.turn_timer_seconds,
+    match.turn_timer_action,
+    match.turn_started_at,
+    match.turn_phase,
+    match.current_turn_user_id,
+    currentUserId,
+    onMatchUpdated,
+  ]);
 
   useEffect(() => {
     if (!match.rematch_match_id) return;
@@ -379,15 +461,24 @@ export default function LiveMatchView({
     if (error) setActionError(error.message);
   };
 
-  const handleConfirmGuess = async (cardId: number) => {
+  const handleConfirmGuess = async (cardId: number, secondCardId?: number) => {
     const guessedCard = cardsById.get(cardId);
+    const secondCard = secondCardId ? cardsById.get(secondCardId) : null;
+    const guessDisplay = match.hide_card_names
+      ? secondCard
+        ? '2 Secret Cards'
+        : 'Secret Card'
+      : secondCard
+        ? `${guessedCard?.label_snapshot ?? 'Card 1'} & ${secondCard.label_snapshot}`
+        : guessedCard?.label_snapshot ?? 'Final Guess';
+
     setSubmittingAction(true);
     setActionError(null);
     setFeedbackBanner(null);
     setGuessModalOpen(false);
 
     if (!reducedMotion) {
-      setSuspenseLabel(guessedCard?.label_snapshot ?? 'Final Guess');
+      setSuspenseLabel(guessDisplay);
       playGuessSuspense();
     }
 
@@ -399,6 +490,7 @@ export default function LiveMatchView({
       supabase.rpc('submit_guess', {
         p_match_id: match.id,
         p_guessed_match_card_id: cardId,
+        p_second_guessed_match_card_id: secondCardId ?? undefined,
       }),
       suspenseDelay,
     ]);
@@ -413,18 +505,29 @@ export default function LiveMatchView({
 
     const result = rpcRes.data as {
       correct?: boolean;
+      partial?: boolean;
+      bonus_turn?: boolean;
       match_finished?: boolean;
     } | null;
 
-    if (result && !result.correct && !result.match_finished) {
+    if (result && result.correct && result.partial && !result.match_finished) {
+      playAnswerTone('yes');
+      setFeedbackBanner(
+        result.bonus_turn
+          ? `Found 1 of 2 secrets (${guessDisplay})! Bonus turn — go again!`
+          : `Found 1 of 2 secrets (${guessDisplay})! Turn passed.`
+      );
+    } else if (result && !result.correct && !result.match_finished) {
       playWrongBuzzer();
       setWrongShake(true);
       window.setTimeout(() => setWrongShake(false), 420);
-      setFlippedIds((prev) => (prev.includes(cardId) ? prev : [...prev, cardId]));
+      if (!secondCardId) {
+        setFlippedIds((prev) => (prev.includes(cardId) ? prev : [...prev, cardId]));
+      }
       setFeedbackBanner(
-        `Not ${guessedCard?.label_snapshot ?? 'that card'}! Flipped down${
-          match.game_mode === 'structured' ? ' and turn passed.' : '.'
-        }`
+        `Not ${guessDisplay}!${
+          !secondCardId ? ' Flipped down' : ''
+        }${match.game_mode === 'structured' ? ' and turn passed.' : '.'}`
       );
     }
 
@@ -475,15 +578,24 @@ export default function LiveMatchView({
           matchId={match.id}
           cards={cards}
           urls={urls}
+          failedPaths={failedPaths}
+          secretCount={match.secret_count}
+          hideCardNames={match.hide_card_names}
           mySecretCardId={mySecretCardId}
+          mySecondSecretCardId={mySecondSecretCardId}
           opponentName={opponentName}
-          onPicked={(cardId) => setMySecretCardId(cardId)}
+          onPicked={(cardId, secondId) => {
+            setMySecretCardId(cardId);
+            setMySecondSecretCardId(secondId);
+          }}
         />
       </div>
     );
   }
 
   const isStructured = match.game_mode === 'structured';
+  const isDoubleSecret = match.secret_count === 2;
+  const hideNamesNow = Boolean(match.hide_card_names && match.status !== 'finished');
   const isMyTurn = match.current_turn_user_id === currentUserId;
   const isAnsweringQuestion =
     match.status === 'playing' && isStructured && !isMyTurn && match.turn_phase === 'answer';
@@ -499,6 +611,25 @@ export default function LiveMatchView({
     match.status === 'playing' &&
     (!isStructured || (isMyTurn && match.turn_phase === 'ask'));
 
+  const myQuestionsAskedCount = events.filter(
+    (e) => e.event_type === 'question' && e.actor_id === currentUserId
+  ).length;
+  const questionsRemaining =
+    isStructured && match.question_limit !== null
+      ? Math.max(0, match.question_limit - myQuestionsAskedCount)
+      : null;
+  const outOfQuestions = questionsRemaining !== null && questionsRemaining <= 0;
+
+  const myFoundSecretIds = new Set<number>();
+  for (const ev of events) {
+    if (ev.event_type === 'guess' && ev.actor_id === currentUserId) {
+      const p = ev.payload as { card_id?: number; correct?: boolean } | null;
+      if (p?.correct && typeof p.card_id === 'number') {
+        myFoundSecretIds.add(p.card_id);
+      }
+    }
+  }
+
   const latestQuestionEvent = [...events].reverse().find((e) => e.event_type === 'question');
   const latestQuestionText =
     (latestQuestionEvent?.payload as { text?: string } | null)?.text ?? '';
@@ -508,8 +639,14 @@ export default function LiveMatchView({
   ).trim();
 
   const mySecretCard = mySecretCardId ? cardsById.get(mySecretCardId) ?? null : null;
+  const mySecondSecretCard = mySecondSecretCardId
+    ? cardsById.get(mySecondSecretCardId) ?? null
+    : null;
   const opponentSecretCard = opponentSecretCardId
     ? cardsById.get(opponentSecretCardId) ?? null
+    : null;
+  const opponentSecondSecretCard = opponentSecondSecretCardId
+    ? cardsById.get(opponentSecondSecretCardId) ?? null
     : null;
 
   const myRemaining = Math.max(0, cards.length - flippedIds.length);
@@ -732,44 +869,76 @@ export default function LiveMatchView({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-ink">
-              Your Turn — Ask a question or make a guess
+              {outOfQuestions
+                ? 'Question limit reached — make your guess!'
+                : 'Your Turn — Ask a question or make a guess'}
             </span>
-          </div>
-          <form onSubmit={(e) => void handleAskQuestion(e)} className="flex items-center gap-2">
-            <input
-              type="text"
-              maxLength={240}
-              value={questionText}
-              onChange={(e) => setQuestionText(e.target.value)}
-              placeholder={
-                match.allow_free_text_answers
-                  ? 'Ask a question...'
-                  : 'Ask a Yes/No question...'
-              }
-              className="min-w-0 flex-1 rounded-sm border border-border-warm bg-tabletop px-3.5 py-2.5 text-xs font-semibold text-ink outline-none focus:border-cobalt focus:bg-card-paper"
-            />
-            <button
-              type="submit"
-              disabled={submittingAction || !questionText.trim()}
-              className="wg-btn-secondary inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
-            >
-              {submittingAction ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <HelpCircle className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2">
+              {isDoubleSecret && match.double_secret_guess_mode !== 'both_at_once' && (
+                <span className="rounded-sm bg-sage-soft px-2 py-0.5 font-mono text-[10px] font-bold text-sage">
+                  {myFoundSecretIds.size}/2 Found
+                </span>
               )}
-              Ask
-            </button>
+              {questionsRemaining !== null && (
+                <span
+                  className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    outOfQuestions
+                      ? 'bg-coral-soft text-coral-dark'
+                      : 'bg-tabletop text-ink-muted'
+                  }`}
+                >
+                  {questionsRemaining} {questionsRemaining === 1 ? 'Q' : 'Qs'} left
+                </span>
+              )}
+            </div>
+          </div>
+          {outOfQuestions ? (
             <button
               type="button"
               disabled={!canGuessNow || submittingAction}
               onClick={() => setGuessModalOpen(true)}
-              className="wg-btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
+              className="wg-btn-primary flex w-full items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
             >
-              <Target className="h-3.5 w-3.5" />
-              Final Guess
+              <Target className="h-4 w-4" />
+              Make Final Guess
             </button>
-          </form>
+          ) : (
+            <form onSubmit={(e) => void handleAskQuestion(e)} className="flex items-center gap-2">
+              <input
+                type="text"
+                maxLength={240}
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                placeholder={
+                  match.allow_free_text_answers
+                    ? 'Ask a question...'
+                    : 'Ask a Yes/No question...'
+                }
+                className="min-w-0 flex-1 rounded-sm border border-border-warm bg-tabletop px-3.5 py-2.5 text-xs font-semibold text-ink outline-none focus:border-cobalt focus:bg-card-paper"
+              />
+              <button
+                type="submit"
+                disabled={submittingAction || !questionText.trim()}
+                className="wg-btn-secondary inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+              >
+                {submittingAction ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <HelpCircle className="h-3.5 w-3.5" />
+                )}
+                Ask
+              </button>
+              <button
+                type="button"
+                disabled={!canGuessNow || submittingAction}
+                onClick={() => setGuessModalOpen(true)}
+                className="wg-btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-40"
+              >
+                <Target className="h-3.5 w-3.5" />
+                Final Guess
+              </button>
+            </form>
+          )}
         </div>
       );
     }
@@ -873,7 +1042,7 @@ export default function LiveMatchView({
           </div>
         )}
 
-        {isStructured && isMyTurn && match.turn_phase === 'ask' && (
+        {isStructured && isMyTurn && match.turn_phase === 'ask' && !outOfQuestions && (
           <form
             onSubmit={(e) => void handleAskQuestion(e)}
             className={isMobile ? 'flex gap-1.5' : 'space-y-2'}
@@ -884,9 +1053,11 @@ export default function LiveMatchView({
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
               placeholder={
-                match.allow_free_text_answers
-                  ? 'Ask a question...'
-                  : 'Ask a Yes/No question...'
+                questionsRemaining !== null
+                  ? `Ask (${questionsRemaining} left)...`
+                  : match.allow_free_text_answers
+                    ? 'Ask a question...'
+                    : 'Ask a Yes/No question...'
               }
               className={`min-w-0 flex-1 rounded-sm border border-border-warm bg-tabletop px-3 text-xs font-semibold text-ink outline-none focus:border-cobalt focus:bg-card-paper ${
                 isMobile ? 'py-2' : 'w-full py-2.5'
@@ -907,6 +1078,12 @@ export default function LiveMatchView({
               {isMobile ? 'Ask' : 'Ask Question'}
             </button>
           </form>
+        )}
+
+        {isStructured && isMyTurn && match.turn_phase === 'ask' && outOfQuestions && (
+          <p className="text-center text-[11px] font-bold text-coral-dark">
+            Question limit reached — make your guess!
+          </p>
         )}
 
         {!isStructured && (
@@ -981,6 +1158,7 @@ export default function LiveMatchView({
               currentUserId={currentUserId}
               myName={myName}
               opponentName={opponentName}
+              hideCardNames={hideNamesNow}
             />
           ))
         )}
@@ -989,57 +1167,101 @@ export default function LiveMatchView({
     </div>
   );
 
+  const mySecretCardsList = [mySecretCard, mySecondSecretCard].filter(
+    (c): c is MatchCardRow => Boolean(c)
+  );
+
   const desktopSecretCard = (
     <div className="wg-card overflow-hidden border-2 border-black">
       {/* Header across the top */}
       <div className="flex items-center justify-center border-b border-black bg-tabletop/60 px-4 py-2.5">
         <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-ink">
-          Your Secret Card
+          {isDoubleSecret ? 'Your Secret Cards' : 'Your Secret Card'}
         </span>
       </div>
 
       <div className="flex flex-col items-center py-4">
-        {mySecretCard ? (
+        {mySecretCardsList.length > 0 ? (
           <>
-            {/* Framed Secret Card — 90% wide, neutral black lines, photo + title bar underneath */}
-            <div className="w-[90%] overflow-hidden rounded-sm border-2 border-black bg-card-paper shadow-sm">
-              {hideSecret ? (
-                <div className="flex aspect-square w-full flex-col items-center justify-center bg-tabletop px-4 text-center">
-                  <EyeOff className="h-6 w-6 text-ink-muted" />
-                  <p className="mt-2 text-xs font-bold text-ink">Card Hidden</p>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setZoomCard(mySecretCard)}
-                  title="Click image to enlarge"
-                  aria-label={`Enlarge ${mySecretCard.label_snapshot}`}
-                  className="wg-foil-sheen group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
-                >
-                  {urls[mySecretCard.storage_path_snapshot] ? (
-                    <img
-                      src={urls[mySecretCard.storage_path_snapshot]}
-                      alt={mySecretCard.label_snapshot}
+            {isDoubleSecret && mySecretCardsList.length > 1 ? (
+              <div className="grid w-[90%] grid-cols-2 gap-2">
+                {mySecretCardsList.map((secretCard) => (
+                  <div
+                    key={secretCard.id}
+                    className="overflow-hidden rounded-sm border-2 border-black bg-card-paper shadow-sm"
+                  >
+                    {hideSecret ? (
+                      <div className="flex aspect-square w-full flex-col items-center justify-center bg-tabletop px-2 text-center">
+                        <EyeOff className="h-5 w-5 text-ink-muted" />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setZoomCard(secretCard)}
+                        title="Click image to enlarge"
+                        aria-label="Enlarge secret card"
+                        className="wg-foil-sheen group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
+                      >
+                        <CardPhoto
+                          src={urls[secretCard.storage_path_snapshot]}
+                          alt={hideNamesNow ? 'Secret card' : secretCard.label_snapshot}
+                          unavailable={failedPaths?.has(secretCard.storage_path_snapshot)}
+                          className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
+                        />
+                      </button>
+                    )}
+                    {!hideNamesNow && (
+                      <div className="border-t-2 border-black bg-card-paper px-1.5 py-1.5 text-center">
+                        <p className="truncate font-display text-xs font-bold leading-tight text-ink">
+                          {hideSecret ? 'Hidden' : secretCard.label_snapshot}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              /* Framed Single Secret Card — 90% wide, neutral black lines, photo + title bar underneath */
+              <div className="w-[90%] overflow-hidden rounded-sm border-2 border-black bg-card-paper shadow-sm">
+                {hideSecret ? (
+                  <div className="flex aspect-square w-full flex-col items-center justify-center bg-tabletop px-4 text-center">
+                    <EyeOff className="h-6 w-6 text-ink-muted" />
+                    <p className="mt-2 text-xs font-bold text-ink">Card Hidden</p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setZoomCard(mySecretCardsList[0])}
+                    title="Click image to enlarge"
+                    aria-label={
+                      hideNamesNow
+                        ? 'Enlarge secret card'
+                        : `Enlarge ${mySecretCardsList[0].label_snapshot}`
+                    }
+                    className="wg-foil-sheen group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
+                  >
+                    <CardPhoto
+                      src={urls[mySecretCardsList[0].storage_path_snapshot]}
+                      alt={hideNamesNow ? 'Secret card' : mySecretCardsList[0].label_snapshot}
+                      unavailable={failedPaths?.has(mySecretCardsList[0].storage_path_snapshot)}
+                      showUnavailableLabel
                       className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
                     />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Loader2 className="h-5 w-5 animate-spin text-ink-muted" />
-                    </div>
-                  )}
-                </button>
-              )}
+                  </button>
+                )}
 
-              {/* Title right under the photo inside the card's white nameplate bar */}
-              <div className="border-t-2 border-black bg-card-paper px-3 py-2 text-center">
-                <p
-                  className="truncate font-display text-base font-bold leading-tight text-ink"
-                  title={hideSecret ? 'Hidden' : mySecretCard.label_snapshot}
-                >
-                  {hideSecret ? 'Hidden' : mySecretCard.label_snapshot}
-                </p>
+                {!hideNamesNow && (
+                  <div className="border-t-2 border-black bg-card-paper px-3 py-2 text-center">
+                    <p
+                      className="truncate font-display text-base font-bold leading-tight text-ink"
+                      title={hideSecret ? 'Hidden' : mySecretCardsList[0].label_snapshot}
+                    >
+                      {hideSecret ? 'Hidden' : mySecretCardsList[0].label_snapshot}
+                    </p>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
             {/* Wide Hide / Show button right underneath the card */}
             <button
@@ -1164,10 +1386,22 @@ export default function LiveMatchView({
                       {match.wrong_guess_rule === 'sudden_death' ? 'Sudden Death' : 'Forgiving'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-ink-muted">Deck Size</span>
-                    <span className="font-mono font-bold text-ink">{cards.length} cards</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-ink-muted">Deck</span>
+                    <span className="truncate font-bold text-ink">
+                      {match.board_title_snapshot ?? 'Custom Mix'} ({cards.length})
+                    </span>
                   </div>
+                  {(sessionScore.roundsCompleted > 0 || sessionScore.bestOf) && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted">
+                        {sessionScore.bestOf ? `Best of ${sessionScore.bestOf}` : 'Session'}
+                      </span>
+                      <span className="font-mono font-bold text-ink">
+                        {sessionScore.myWins} – {sessionScore.opponentWins}
+                      </span>
+                    </div>
+                  )}
                   {isStructured && (
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-ink-muted">Free-Text Answers</span>
@@ -1193,6 +1427,40 @@ export default function LiveMatchView({
                           {match.allow_free_text_answers ? 'Allowed' : 'Yes/No Only'}
                         </span>
                       )}
+                    </div>
+                  )}
+                  {match.hide_card_names && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted">Card Names</span>
+                      <span className="font-bold text-cobalt-dark">Hidden (No-Names)</span>
+                    </div>
+                  )}
+                  {isDoubleSecret && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted">Double Secret</span>
+                      <span className="font-bold text-ink">
+                        {match.double_secret_guess_mode === 'bonus_turn'
+                          ? 'Bonus Turn'
+                          : match.double_secret_guess_mode === 'both_at_once'
+                            ? 'Both at Once'
+                            : 'One by One'}
+                      </span>
+                    </div>
+                  )}
+                  {isStructured && match.question_limit && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted">Question Limit</span>
+                      <span className="font-mono font-bold text-ink">
+                        {questionsRemaining} / {match.question_limit} left
+                      </span>
+                    </div>
+                  )}
+                  {isStructured && match.turn_timer_seconds && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted">Turn Timer</span>
+                      <span className="font-mono font-bold text-ink">
+                        {match.turn_timer_seconds}s ({match.turn_timer_action.replace('_', ' ')})
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1229,6 +1497,31 @@ export default function LiveMatchView({
               </div>
             )}
           </div>
+
+          {(sessionScore.roundsCompleted > 0 || sessionScore.bestOf) && (
+            <SessionScorePill
+              score={sessionScore}
+              myName={myName}
+              opponentName={opponentName}
+              variant="compact"
+            />
+          )}
+
+          {secondsLeft !== null && (
+            <span
+              title={`Turn timer (${match.turn_timer_action.replace('_', ' ')})`}
+              className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 font-mono text-xs font-bold transition ${
+                secondsLeft === 0
+                  ? 'animate-pulse border-coral bg-coral text-white'
+                  : secondsLeft <= 10
+                    ? 'border-coral bg-coral-soft text-coral-dark'
+                    : 'border-border-warm bg-card-paper text-ink'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -1338,7 +1631,7 @@ export default function LiveMatchView({
                   className="inline-flex items-center gap-1 rounded-sm border border-border-warm bg-card-paper px-2.5 py-1 text-[11px] font-bold text-ink-muted hover:text-ink"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Flip All Up
+                  Unflip All
                 </button>
               )}
             </div>
@@ -1354,6 +1647,9 @@ export default function LiveMatchView({
                 key={card.id}
                 label={card.label_snapshot}
                 imageUrl={urls[card.storage_path_snapshot]}
+                imageUnavailable={failedPaths?.has(card.storage_path_snapshot)}
+                hideName={hideNamesNow}
+                foundSecret={myFoundSecretIds.has(card.id)}
                 flipped={flippedSet.has(card.id)}
                 disabled={match.status !== 'playing'}
                 compact={isCompactCards}
@@ -1403,12 +1699,16 @@ export default function LiveMatchView({
 
       {/* Mobile Fixed Bottom Stack: Slide-Out Secret Card (Bottom-Right) + Flush Bottom Guess Box */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 lg:hidden">
-        {/* Clean Mobile Secret Card — black border, zero overlays, full-height thin side arrow */}
-        {mySecretCard && (
+        {/* Clean Mobile Secret Card(s) — thin black border, zero overlays, full-height thin side arrow */}
+        {mySecretCardsList.length > 0 && (
           <div className="flex justify-end overflow-hidden pb-2">
             <div
               className={`pointer-events-auto flex items-stretch pr-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
-                mobileSecretMinimized ? 'translate-x-[6.5rem]' : 'translate-x-0'
+                mobileSecretMinimized
+                  ? mySecretCardsList.length > 1
+                    ? 'translate-x-[10.75rem]'
+                    : 'translate-x-[6.5rem]'
+                  : 'translate-x-0'
               }`}
             >
               {/* Thin full-height pull-out / minimize tab across the entire left border */}
@@ -1419,7 +1719,9 @@ export default function LiveMatchView({
                   mobileSecretMinimized ? 'Show your secret card' : 'Minimize your secret card'
                 }
                 title={mobileSecretMinimized ? 'Show secret card' : 'Hide to side'}
-                className="flex h-24 w-5 shrink-0 items-center justify-center rounded-l-sm border-y-2 border-l-2 border-black bg-card-paper text-ink shadow-md transition-colors active:bg-tabletop"
+                className={`flex w-5 shrink-0 items-center justify-center rounded-l-sm border-y border-l border-black/80 bg-card-paper text-ink shadow-md transition-colors active:bg-tabletop ${
+                  mySecretCardsList.length > 1 ? 'h-20' : 'h-24'
+                }`}
               >
                 <ChevronRight
                   className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -1428,26 +1730,44 @@ export default function LiveMatchView({
                 />
               </button>
 
-              {/* Clean photo button — tap to enlarge, black border, no title or overlay */}
-              <button
-                type="button"
-                tabIndex={mobileSecretMinimized ? -1 : 0}
-                onClick={() => setZoomCard(mySecretCard)}
-                aria-label="Enlarge your secret card"
-                className="h-24 w-24 shrink-0 overflow-hidden rounded-r-sm border-y-2 border-r-2 border-l border-black bg-tabletop shadow-lg"
-              >
-                {urls[mySecretCard.storage_path_snapshot] ? (
-                  <img
-                    src={urls[mySecretCard.storage_path_snapshot]}
+              {mySecretCardsList.length > 1 ? (
+                <div className="flex overflow-hidden rounded-r-sm border border-black/80 bg-tabletop shadow-lg">
+                  {mySecretCardsList.map((secretCard, idx) => (
+                    <button
+                      key={secretCard.id}
+                      type="button"
+                      tabIndex={mobileSecretMinimized ? -1 : 0}
+                      onClick={() => setZoomCard(secretCard)}
+                      aria-label={`Enlarge secret card ${idx + 1}`}
+                      className={`h-20 w-20 shrink-0 overflow-hidden bg-tabletop ${
+                        idx > 0 ? 'border-l border-black/80' : ''
+                      }`}
+                    >
+                      <CardPhoto
+                        src={urls[secretCard.storage_path_snapshot]}
+                        alt={`Your secret card ${idx + 1}`}
+                        unavailable={failedPaths?.has(secretCard.storage_path_snapshot)}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  tabIndex={mobileSecretMinimized ? -1 : 0}
+                  onClick={() => setZoomCard(mySecretCardsList[0])}
+                  aria-label="Enlarge your secret card"
+                  className="h-24 w-24 shrink-0 overflow-hidden rounded-r-sm border border-black/80 bg-tabletop shadow-lg"
+                >
+                  <CardPhoto
+                    src={urls[mySecretCardsList[0].storage_path_snapshot]}
                     alt="Your secret card"
+                    unavailable={failedPaths?.has(mySecretCardsList[0].storage_path_snapshot)}
                     className="h-full w-full object-cover"
                   />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Loader2 className="h-5 w-5 animate-spin text-ink-muted" />
-                  </div>
-                )}
-              </button>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1483,6 +1803,8 @@ export default function LiveMatchView({
         open={Boolean(zoomCard)}
         label={zoomCard?.label_snapshot ?? ''}
         imageUrl={zoomCard ? urls[zoomCard.storage_path_snapshot] : undefined}
+        imageUnavailable={Boolean(zoomCard && failedPaths?.has(zoomCard.storage_path_snapshot))}
+        hideName={hideNamesNow}
         bottomBar={
           isAnsweringQuestion
             ? renderAnswerControls({ showCheckSecret: false, closeZoomOnSubmit: true })
@@ -1498,11 +1820,17 @@ export default function LiveMatchView({
         open={guessModalOpen}
         cards={cards}
         urls={urls}
+        failedPaths={failedPaths}
         flippedSet={flippedSet}
+        foundCardIds={myFoundSecretIds}
+        requiredSelectionCount={
+          isDoubleSecret && match.double_secret_guess_mode === 'both_at_once' ? 2 : 1
+        }
+        hideCardNames={hideNamesNow}
         wrongGuessRule={match.wrong_guess_rule}
         submitting={submittingAction}
         onClose={() => setGuessModalOpen(false)}
-        onConfirmGuess={(cardId) => void handleConfirmGuess(cardId)}
+        onConfirmGuess={(firstId, secondId) => void handleConfirmGuess(firstId, secondId)}
       />
 
       {/* Game Over Reveal & Instant Rematch Modal */}
@@ -1514,11 +1842,15 @@ export default function LiveMatchView({
           myName={myName}
           opponentName={opponentName}
           mySecretCard={mySecretCard}
+          mySecondSecretCard={mySecondSecretCard}
           opponentSecretCard={opponentSecretCard}
+          opponentSecondSecretCard={opponentSecondSecretCard}
           urls={urls}
+          failedPaths={failedPaths}
           myRemaining={myRemaining}
           opponentRemaining={opponentRemaining}
           totalCards={cards.length}
+          sessionScore={sessionScore}
           rematchReadyCode={rematchReadyCode}
           creatingRematch={creatingRematch}
           onRematch={() => void handleRematch()}
@@ -1534,11 +1866,13 @@ function EventBubble({
   currentUserId,
   myName,
   opponentName,
+  hideCardNames = false,
 }: {
   event: MatchEventRow;
   currentUserId: string;
   myName: string;
   opponentName: string;
+  hideCardNames?: boolean;
 }) {
   const isMe = event.actor_id === currentUserId;
   const actor = isMe ? myName : opponentName;
@@ -1578,14 +1912,16 @@ function EventBubble({
 
   if (event.event_type === 'guess') {
     const correct = Boolean(payload.correct);
-    const label = String(payload.label ?? 'a character');
+    const partial = Boolean(payload.partial);
+    const label = hideCardNames ? 'a secret card' : String(payload.label ?? 'a character');
     return (
       <div
         className={`rounded-sm px-3 py-2 text-xs font-bold ${
           correct ? 'bg-sage-soft text-sage' : 'bg-coral-soft text-coral-dark'
         }`}
       >
-        {actor} guessed <strong>{label}</strong> — {correct ? 'CORRECT!' : 'Wrong!'}
+        {actor} guessed <strong>{label}</strong> —{' '}
+        {correct ? (partial ? 'FOUND 1 OF 2!' : 'CORRECT!') : 'Wrong!'}
       </div>
     );
   }
@@ -1620,7 +1956,11 @@ function EventBubble({
               ? 'Both secret cards locked in — game on!'
               : action === 'forfeit'
                 ? `${actor} forfeited`
-                : 'Match updated';
+                : action === 'timeout_pass'
+                  ? `${actor} ran out of time — turn passed`
+                  : action === 'timeout_forfeit'
+                    ? `${actor} ran out of time and forfeited`
+                    : 'Match updated';
 
   return <p className="text-center text-[11px] font-medium text-ink-muted">{text}</p>;
 }

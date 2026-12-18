@@ -1,16 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, DoorOpen, Gamepad2, Loader2, Play, Plus } from 'lucide-react';
+import ActiveRoomCard, {
+  ACTIVE_ROOM_SELECT,
+  mapActiveRoomRow,
+  type ActiveRoomSummary,
+} from '../components/ActiveRoomCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useRealtimeNotifications } from '../contexts/RealtimeNotificationsContext';
 import { supabase } from '../lib/supabase';
-
-interface ActiveMatchSummary {
-  id: number;
-  room_code: string;
-  status: string;
-  card_count: number;
-}
 
 export default function PlayPage() {
   const { user } = useAuth();
@@ -21,7 +19,7 @@ export default function PlayPage() {
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [activeMatches, setActiveMatches] = useState<ActiveMatchSummary[]>([]);
+  const [activeMatches, setActiveMatches] = useState<ActiveRoomSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Forward legacy /play?board=... or /play?invite=... links straight to the 3-step wizard
@@ -39,13 +37,14 @@ export default function PlayPage() {
     async function load() {
       const { data } = await supabase
         .from('matches')
-        .select('id, room_code, status, card_count')
+        .select(ACTIVE_ROOM_SELECT)
+        .or(`host_id.eq.${user!.id},guest_id.eq.${user!.id}`)
         .in('status', ['lobby', 'picking', 'playing'])
-        .order('created_at', { ascending: false })
-        .limit(6);
+        .order('updated_at', { ascending: false })
+        .limit(8);
 
       if (active) {
-        setActiveMatches(data ?? []);
+        setActiveMatches((data ?? []).map((m) => mapActiveRoomRow(m, user!.id)));
         setLoading(false);
       }
     }
@@ -53,7 +52,7 @@ export default function PlayPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, pendingInvites.length]);
 
   const handleJoinByCode = async (e: FormEvent) => {
     e.preventDefault();
@@ -198,27 +197,15 @@ export default function PlayPage() {
       )}
 
       {/* Open Rooms (only when non-empty) */}
-      {!loading && activeMatches.length > 0 && (
+      {!loading && activeMatches.length > 0 && user && (
         <section className="wg-surface p-5 space-y-3">
           <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
             <Gamepad2 className="h-4 w-4 text-coral" />
             Your Open Rooms ({activeMatches.length})
           </h2>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2">
             {activeMatches.map((m) => (
-              <Link
-                key={m.id}
-                to={`/room/${m.room_code}`}
-                className="flex items-center justify-between rounded-xl border border-border-warm bg-tabletop px-4 py-3 transition hover:border-coral"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono text-sm font-bold text-coral">{m.room_code}</span>
-                  <span className="rounded-md bg-card-paper px-2 py-0.5 text-[10px] font-bold uppercase text-ink-muted">
-                    {m.status}
-                  </span>
-                </div>
-                <span className="text-xs font-semibold text-ink-muted">{m.card_count} cards →</span>
-              </Link>
+              <ActiveRoomCard key={m.id} room={m} currentUserId={user.id} />
             ))}
           </div>
         </section>

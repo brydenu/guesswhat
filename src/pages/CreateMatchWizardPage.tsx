@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Dices,
   Layers,
   Loader2,
@@ -12,6 +13,7 @@ import {
   Mic,
   Play,
   Shuffle,
+  SlidersHorizontal,
   Upload,
   UserPlus,
 } from 'lucide-react';
@@ -89,6 +91,16 @@ export default function CreateMatchWizardPage() {
   const [secretSelection, setSecretSelection] = useState<SecretSelection>('random');
   const [wrongGuessRule, setWrongGuessRule] = useState<WrongGuessRule>('sudden_death');
   const [allowFreeTextAnswers, setAllowFreeTextAnswers] = useState(false);
+  const [seriesBestOf, setSeriesBestOf] = useState<number | null>(null);
+  const [twistsOpen, setTwistsOpen] = useState(false);
+  const [hideCardNames, setHideCardNames] = useState(false);
+  const [questionLimit, setQuestionLimit] = useState<number | null>(null);
+  const [turnTimerSeconds, setTurnTimerSeconds] = useState<number | null>(null);
+  const [turnTimerAction, setTurnTimerAction] = useState<'soft' | 'auto_pass' | 'forfeit'>('soft');
+  const [secretCount, setSecretCount] = useState<1 | 2>(1);
+  const [doubleSecretGuessMode, setDoubleSecretGuessMode] = useState<
+    'one_by_one' | 'bonus_turn' | 'both_at_once'
+  >('one_by_one');
   const [inviteFriendId, setInviteFriendId] = useState<string>(initialInviteParam ?? '');
 
   const [creating, setCreating] = useState(false);
@@ -296,6 +308,9 @@ export default function CreateMatchWizardPage() {
         throw new Error(codeErr?.message ?? 'Could not generate room code.');
       }
 
+      const selectedBoard =
+        sourceMode === 'board' ? boards.find((b) => b.id === selectedBoardId) ?? null : null;
+
       const { data: match, error: matchErr } = await supabase
         .from('matches')
         .insert({
@@ -306,7 +321,15 @@ export default function CreateMatchWizardPage() {
           secret_selection: secretSelection,
           wrong_guess_rule: wrongGuessRule,
           allow_free_text_answers: allowFreeTextAnswers,
-          source_board_id: sourceMode === 'board' ? selectedBoardId : null,
+          series_best_of: seriesBestOf,
+          hide_card_names: hideCardNames,
+          question_limit: gameMode === 'structured' ? questionLimit : null,
+          turn_timer_seconds: gameMode === 'structured' ? turnTimerSeconds : null,
+          turn_timer_action: turnTimerAction,
+          secret_count: secretCount,
+          double_secret_guess_mode: doubleSecretGuessMode,
+          source_board_id: selectedBoard?.id ?? null,
+          board_title_snapshot: selectedBoard?.title ?? null,
           card_count: selectedCards.length,
           host_remaining_count: selectedCards.length,
           guest_remaining_count: selectedCards.length,
@@ -732,6 +755,229 @@ export default function CreateMatchWizardPage() {
               </RuleGroup>
             </div>
           )}
+
+          <div className="border-t border-border-warm pt-4">
+            <RuleGroup title="Match Series (Rematches always track session score)">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(
+                  [
+                    { value: null, label: 'Open Session', detail: 'Rematch freely' },
+                    { value: 3, label: 'Best of 3', detail: 'First to 2' },
+                    { value: 5, label: 'Best of 5', detail: 'First to 3' },
+                    { value: 7, label: 'Best of 7', detail: 'First to 4' },
+                  ] as const
+                ).map((opt) => (
+                  <RuleButton
+                    key={String(opt.value)}
+                    active={seriesBestOf === opt.value}
+                    onClick={() => setSeriesBestOf(opt.value)}
+                    label={opt.label}
+                    detail={opt.detail}
+                  />
+                ))}
+              </div>
+            </RuleGroup>
+          </div>
+
+          {/* Collapsible Progressive-Disclosure Twist Rules */}
+          <div className="overflow-hidden rounded-sm border border-border-warm bg-tabletop/50">
+            <button
+              type="button"
+              onClick={() => setTwistsOpen((v) => !v)}
+              aria-expanded={twistsOpen}
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-tabletop"
+            >
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-cobalt" />
+                <span className="text-xs font-bold uppercase tracking-wider text-ink">
+                  Advanced / Twist Rules
+                </span>
+                {(() => {
+                  const activeCount =
+                    (hideCardNames ? 1 : 0) +
+                    (gameMode === 'structured' && questionLimit ? 1 : 0) +
+                    (gameMode === 'structured' && turnTimerSeconds ? 1 : 0) +
+                    (secretCount === 2 ? 1 : 0);
+                  return (
+                    <span
+                      className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        activeCount > 0
+                          ? 'bg-cobalt-soft text-cobalt-dark'
+                          : 'bg-card-paper text-ink-muted'
+                      }`}
+                    >
+                      {activeCount > 0 ? `${activeCount} active` : 'Classic default'}
+                    </span>
+                  );
+                })()}
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-ink-muted transition-transform duration-200 ${
+                  twistsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <div className="wg-accordion" data-open={twistsOpen ? 'true' : 'false'}>
+              <div>
+                <div className="space-y-4 border-t border-border-warm p-4">
+                  {/* No-Names Mode */}
+                  <RuleGroup title="No-Names Mode (Visual Clues Only)">
+                    <div className="grid grid-cols-2 gap-2">
+                      <RuleButton
+                        active={!hideCardNames}
+                        onClick={() => setHideCardNames(false)}
+                        label="Show Names"
+                        detail="Classic labels visible"
+                      />
+                      <RuleButton
+                        active={hideCardNames}
+                        onClick={() => setHideCardNames(true)}
+                        label="Hide Names"
+                        detail="Photos only until Game Over"
+                      />
+                    </div>
+                  </RuleGroup>
+
+                  {/* Double Secret Mode + Nested Guess Rule */}
+                  <div className="space-y-2.5 border-t border-border-warm pt-3">
+                    <RuleGroup title="Secret Cards Per Player">
+                      <div className="grid grid-cols-2 gap-2">
+                        <RuleButton
+                          active={secretCount === 1}
+                          onClick={() => setSecretCount(1)}
+                          label="Classic (1 Secret)"
+                          detail="Standard 1 secret character"
+                        />
+                        <RuleButton
+                          active={secretCount === 2}
+                          onClick={() => setSecretCount(2)}
+                          label="Double Secret (2)"
+                          detail="Deduce both of their cards"
+                        />
+                      </div>
+                    </RuleGroup>
+
+                    {secretCount === 2 && (
+                      <div className="rounded-sm border border-cobalt/35 bg-cobalt-soft/25 p-3">
+                        <RuleGroup title="Double Secret Guess Mode">
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <RuleButton
+                              active={doubleSecretGuessMode === 'one_by_one'}
+                              onClick={() => setDoubleSecretGuessMode('one_by_one')}
+                              label="One by One"
+                              detail="Find 1, pass turn; find 2nd to win"
+                            />
+                            <RuleButton
+                              active={doubleSecretGuessMode === 'bonus_turn'}
+                              onClick={() => setDoubleSecretGuessMode('bonus_turn')}
+                              label="Bonus Turn"
+                              detail="Find 1 and immediately go again"
+                            />
+                            <RuleButton
+                              active={doubleSecretGuessMode === 'both_at_once'}
+                              onClick={() => setDoubleSecretGuessMode('both_at_once')}
+                              label="Both at Once"
+                              detail="Pick 2 cards together to win"
+                            />
+                          </div>
+                        </RuleGroup>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Question Limit + Turn Timer (Structured Mode) */}
+                  {gameMode === 'structured' && (
+                    <>
+                      <div className="border-t border-border-warm pt-3">
+                        <RuleGroup title="Question Limit (Per Player)">
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                            {(
+                              [
+                                { value: null, label: 'Unlimited' },
+                                { value: 3, label: '3 Qs' },
+                                { value: 5, label: '5 Qs' },
+                                { value: 7, label: '7 Qs' },
+                                { value: 10, label: '10 Qs' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={String(opt.value)}
+                                type="button"
+                                onClick={() => setQuestionLimit(opt.value)}
+                                className={`rounded-sm border-2 px-2 py-2 text-center text-xs font-bold transition ${
+                                  questionLimit === opt.value
+                                    ? 'border-cobalt bg-cobalt-soft text-cobalt-dark'
+                                    : 'border-border-warm bg-card-paper text-ink-muted hover:text-ink'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </RuleGroup>
+                      </div>
+
+                      <div className="space-y-2.5 border-t border-border-warm pt-3">
+                        <RuleGroup title="Turn Timer">
+                          <div className="grid grid-cols-4 gap-2">
+                            {(
+                              [
+                                { value: null, label: 'Off' },
+                                { value: 30, label: '30s' },
+                                { value: 60, label: '60s' },
+                                { value: 90, label: '90s' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={String(opt.value)}
+                                type="button"
+                                onClick={() => setTurnTimerSeconds(opt.value)}
+                                className={`rounded-sm border-2 px-2 py-2 text-center font-mono text-xs font-bold transition ${
+                                  turnTimerSeconds === opt.value
+                                    ? 'border-cobalt bg-cobalt-soft text-cobalt-dark'
+                                    : 'border-border-warm bg-card-paper text-ink-muted hover:text-ink'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </RuleGroup>
+
+                        {turnTimerSeconds !== null && (
+                          <div className="rounded-sm border border-cobalt/35 bg-cobalt-soft/25 p-3">
+                            <RuleGroup title="When Turn Timer Hits 0">
+                              <div className="grid gap-2 sm:grid-cols-3">
+                                <RuleButton
+                                  active={turnTimerAction === 'soft'}
+                                  onClick={() => setTurnTimerAction('soft')}
+                                  label="Soft Visual"
+                                  detail="Turns red & buzzes, no penalty"
+                                />
+                                <RuleButton
+                                  active={turnTimerAction === 'auto_pass'}
+                                  onClick={() => setTurnTimerAction('auto_pass')}
+                                  label="Auto-Pass"
+                                  detail="Passes turn automatically"
+                                />
+                                <RuleButton
+                                  active={turnTimerAction === 'forfeit'}
+                                  onClick={() => setTurnTimerAction('forfeit')}
+                                  label="Forfeit Round"
+                                  detail="Timeout loses the round"
+                                />
+                              </div>
+                            </RuleGroup>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
 
           {friends.length > 0 && (
             <div className="flex flex-wrap items-center gap-2.5 border-t border-border-warm pt-4">

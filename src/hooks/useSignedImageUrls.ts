@@ -38,11 +38,13 @@ export function useSignedImageUrls(paths: ReadonlyArray<string | null | undefine
     return initial;
   });
 
+  const [failedPaths, setFailedPaths] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (uniquePaths.length === 0) {
       setUrls({});
+      setFailedPaths(new Set());
       setLoading(false);
       return;
     }
@@ -61,6 +63,7 @@ export function useSignedImageUrls(paths: ReadonlyArray<string | null | undefine
     }
 
     setUrls(resolved);
+    setFailedPaths(new Set());
 
     if (missing.length === 0) {
       setLoading(false);
@@ -73,6 +76,7 @@ export function useSignedImageUrls(paths: ReadonlyArray<string | null | undefine
     async function fetchMissing() {
       // Chunk requests in batches of 50 to keep Storage RPC payloads small
       const updated = { ...resolved };
+      const failed = new Set<string>();
       const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000 - CACHE_BUFFER_MS;
 
       for (let i = 0; i < missing.length; i += 50) {
@@ -84,17 +88,29 @@ export function useSignedImageUrls(paths: ReadonlyArray<string | null | undefine
         if (cancelled) return;
 
         if (!error && data) {
+          const signedInBatch = new Set<string>();
           for (const item of data) {
             if (item.path && item.signedUrl) {
               signedUrlCache.set(item.path, { url: item.signedUrl, expiresAt });
               updated[item.path] = item.signedUrl;
+              signedInBatch.add(item.path);
             }
+          }
+          for (const path of batch) {
+            if (!signedInBatch.has(path)) {
+              failed.add(path);
+            }
+          }
+        } else {
+          for (const path of batch) {
+            failed.add(path);
           }
         }
       }
 
       if (!cancelled) {
         setUrls(updated);
+        setFailedPaths(failed);
         setLoading(false);
       }
     }
@@ -106,5 +122,5 @@ export function useSignedImageUrls(paths: ReadonlyArray<string | null | undefine
     };
   }, [pathsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { urls, loading };
+  return { urls, failedPaths, loading };
 }

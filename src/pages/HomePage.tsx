@@ -1,15 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, DoorOpen, Gamepad2, Layers, Loader2, Play, Plus, Upload } from 'lucide-react';
+import { ArrowUpRight, DoorOpen, Layers, Loader2, Play, Plus, Upload } from 'lucide-react';
+import ActiveRoomCard, {
+  ACTIVE_ROOM_SELECT,
+  mapActiveRoomRow,
+  type ActiveRoomSummary,
+} from '../components/ActiveRoomCard';
 import { useAuth } from '../contexts/AuthContext';
+import { useRealtimeNotifications } from '../contexts/RealtimeNotificationsContext';
 import { supabase } from '../lib/supabase';
-
-interface OpenMatch {
-  id: number;
-  room_code: string;
-  status: string;
-  card_count: number;
-}
 
 interface RecentBoard {
   id: number;
@@ -26,13 +25,14 @@ interface TableCounts {
 
 export default function HomePage() {
   const { user, profile } = useAuth();
+  const { pendingInvites } = useRealtimeNotifications();
   const navigate = useNavigate();
 
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  const [openMatches, setOpenMatches] = useState<OpenMatch[]>([]);
+  const [openMatches, setOpenMatches] = useState<ActiveRoomSummary[]>([]);
   const [recentBoards, setRecentBoards] = useState<RecentBoard[]>([]);
   const [counts, setCounts] = useState<TableCounts | null>(null);
 
@@ -51,9 +51,10 @@ export default function HomePage() {
       const [matchesRes, boardsRes, imgCountRes, boardCountRes, friendCountRes] = await Promise.all([
         supabase
           .from('matches')
-          .select('id, room_code, status, card_count')
+          .select(ACTIVE_ROOM_SELECT)
+          .or(`host_id.eq.${user!.id},guest_id.eq.${user!.id}`)
           .in('status', ['lobby', 'picking', 'playing'])
-          .order('created_at', { ascending: false })
+          .order('updated_at', { ascending: false })
           .limit(4),
         supabase
           .from('boards')
@@ -77,7 +78,9 @@ export default function HomePage() {
 
       if (!active) return;
 
-      setOpenMatches(matchesRes.data ?? []);
+      setOpenMatches(
+        (matchesRes.data ?? []).map((m) => mapActiveRoomRow(m, user!.id))
+      );
       setRecentBoards(
         (boardsRes.data ?? []).map((b) => ({
           id: b.id,
@@ -97,7 +100,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, pendingInvites.length]);
 
   const handleJoin = async (e: FormEvent) => {
     e.preventDefault();
@@ -252,25 +255,12 @@ export default function HomePage() {
               </div>
             </div>
 
-            {openMatches.length > 0 && (
-              <div className="space-y-2 p-5">
+            {openMatches.length > 0 && user && (
+              <div className="space-y-2.5 p-5">
                 <p className="text-xs font-bold text-ink">Active Rooms</p>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {openMatches.map((m) => (
-                    <Link
-                      key={m.id}
-                      to={`/room/${m.room_code}`}
-                      className="flex items-center justify-between rounded-lg border border-border-warm bg-tabletop px-3.5 py-2.5 text-xs transition hover:border-coral"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Gamepad2 className="h-3.5 w-3.5 text-coral" />
-                        <span className="font-mono font-bold text-ink">{m.room_code}</span>
-                        <span className="rounded bg-card-paper px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink-muted">
-                          {m.status}
-                        </span>
-                      </div>
-                      <span className="font-semibold text-ink-muted">{m.card_count} cards →</span>
-                    </Link>
+                    <ActiveRoomCard key={m.id} room={m} currentUserId={user.id} />
                   ))}
                 </div>
               </div>

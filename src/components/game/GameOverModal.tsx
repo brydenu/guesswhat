@@ -4,7 +4,9 @@ import { ArrowLeft, Loader2, RotateCw, Trophy, XCircle } from 'lucide-react';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import { playVictoryFanfare, playWrongBuzzer } from '../../lib/sound';
 import type { Tables } from '../../types/database';
+import CardPhoto from '../CardPhoto';
 import ConfettiBurst from './ConfettiBurst';
+import SessionScorePill, { type SessionScore } from './SessionScorePill';
 
 type MatchCardRow = Tables<'match_cards'>;
 
@@ -15,11 +17,15 @@ interface GameOverModalProps {
   myName: string;
   opponentName: string;
   mySecretCard: MatchCardRow | null;
+  mySecondSecretCard?: MatchCardRow | null;
   opponentSecretCard: MatchCardRow | null;
+  opponentSecondSecretCard?: MatchCardRow | null;
   urls: Record<string, string>;
+  failedPaths?: Set<string>;
   myRemaining: number;
   opponentRemaining: number;
   totalCards: number;
+  sessionScore?: SessionScore;
   rematchReadyCode: string | null;
   creatingRematch: boolean;
   onRematch: () => void;
@@ -33,11 +39,15 @@ export default function GameOverModal({
   myName,
   opponentName,
   mySecretCard,
+  mySecondSecretCard = null,
   opponentSecretCard,
+  opponentSecondSecretCard = null,
   urls,
+  failedPaths,
   myRemaining,
   opponentRemaining,
   totalCards,
+  sessionScore,
   rematchReadyCode,
   creatingRematch,
   onRematch,
@@ -71,7 +81,11 @@ export default function GameOverModal({
           ? didWin
             ? `${opponentName} forfeited the match.`
             : 'You forfeited the match.'
-          : 'Match finished.';
+          : winReason === 'timeout'
+            ? didWin
+              ? `${opponentName} ran out of time!`
+              : 'You ran out of time.'
+            : 'Match finished.';
 
   return (
     <>
@@ -99,18 +113,33 @@ export default function GameOverModal({
 
           <div className="mt-6 grid grid-cols-2 gap-4">
             <RevealCard
-              heading={`${myName}'s Secret`}
-              card={mySecretCard}
-              url={mySecretCard ? urls[mySecretCard.storage_path_snapshot] : undefined}
+              heading={`${myName}'s Secret${mySecondSecretCard ? 's' : ''}`}
+              cards={[mySecretCard, mySecondSecretCard].filter((c): c is MatchCardRow => Boolean(c))}
+              urls={urls}
+              failedPaths={failedPaths}
               subtitle={`${myRemaining}/${totalCards} cards left`}
             />
             <RevealCard
-              heading={`${opponentName}'s Secret`}
-              card={opponentSecretCard}
-              url={opponentSecretCard ? urls[opponentSecretCard.storage_path_snapshot] : undefined}
+              heading={`${opponentName}'s Secret${opponentSecondSecretCard ? 's' : ''}`}
+              cards={[opponentSecretCard, opponentSecondSecretCard].filter(
+                (c): c is MatchCardRow => Boolean(c)
+              )}
+              urls={urls}
+              failedPaths={failedPaths}
               subtitle={`${opponentRemaining}/${totalCards} cards left`}
             />
           </div>
+
+          {sessionScore && sessionScore.roundsCompleted > 0 && (
+            <div className="mt-4">
+              <SessionScorePill
+                score={sessionScore}
+                myName={myName}
+                opponentName={opponentName}
+                variant="card"
+              />
+            </div>
+          )}
 
           {rematchReadyCode && (
             <div className="mt-4 rounded-xl border border-cobalt/35 bg-cobalt-soft px-3.5 py-2 text-xs font-bold text-cobalt-dark">
@@ -130,7 +159,15 @@ export default function GameOverModal({
               ) : (
                 <RotateCw className="h-4 w-4" />
               )}
-              {rematchReadyCode ? 'Join Rematch Now' : 'Instant Rematch'}
+              {rematchReadyCode
+                ? sessionScore?.bestOf && !sessionScore.seriesClinched
+                  ? `Join Round ${sessionScore.roundsCompleted + 1}`
+                  : 'Join Rematch Now'
+                : sessionScore?.bestOf
+                  ? sessionScore.seriesClinched
+                    ? 'Start New Series'
+                    : `Play Round ${sessionScore.roundsCompleted + 1}`
+                  : 'Instant Rematch'}
             </button>
 
             <Link
@@ -157,37 +194,56 @@ export default function GameOverModal({
 
 function RevealCard({
   heading,
-  card,
-  url,
+  cards,
+  urls,
+  failedPaths,
   subtitle,
 }: {
   heading: string;
-  card: MatchCardRow | null;
-  url?: string;
+  cards: MatchCardRow[];
+  urls: Record<string, string>;
+  failedPaths?: Set<string>;
   subtitle: string;
 }) {
+  const isDouble = cards.length > 1;
   return (
     <div className="rounded-2xl border border-border-warm bg-tabletop p-3">
       <p className="truncate text-[11px] font-bold uppercase tracking-wide text-ink-muted">
         {heading}
       </p>
-      <div className="wg-foil-sheen relative mt-2 aspect-square overflow-hidden rounded-xl border border-border-warm bg-card-paper">
-        {url ? (
-          <img
-            src={url}
-            alt={card?.label_snapshot ?? 'Secret card'}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-ink-muted">
-            <Loader2 className="h-5 w-5 animate-spin" />
+      {isDouble ? (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {cards.map((card) => (
+            <div key={card.id} className="space-y-1">
+              <div className="wg-foil-sheen relative aspect-square overflow-hidden rounded-sm border border-border-warm bg-card-paper">
+                <CardPhoto
+                  src={urls[card.storage_path_snapshot]}
+                  alt={card.label_snapshot}
+                  unavailable={failedPaths?.has(card.storage_path_snapshot)}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <p className="truncate text-xs font-bold text-ink">{card.label_snapshot}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="wg-foil-sheen relative mt-2 aspect-square overflow-hidden rounded-xl border border-border-warm bg-card-paper">
+            <CardPhoto
+              src={cards[0] ? urls[cards[0].storage_path_snapshot] : undefined}
+              alt={cards[0]?.label_snapshot ?? 'Secret card'}
+              unavailable={Boolean(cards[0] && failedPaths?.has(cards[0].storage_path_snapshot))}
+              showUnavailableLabel
+              className="h-full w-full object-cover"
+            />
           </div>
-        )}
-      </div>
-      <p className="mt-2 truncate text-sm font-bold text-ink">
-        {card?.label_snapshot ?? 'Loading...'}
-      </p>
-      <p className="text-[11px] text-ink-muted">{subtitle}</p>
+          <p className="mt-2 truncate text-sm font-bold text-ink">
+            {cards[0]?.label_snapshot ?? 'Loading...'}
+          </p>
+        </>
+      )}
+      <p className="mt-0.5 text-[11px] text-ink-muted">{subtitle}</p>
     </div>
   );
 }

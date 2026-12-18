@@ -122,6 +122,10 @@ export default function LibraryPage() {
     setDeletingId(img.id);
     setError(null);
 
+    const { data: canDeleteFile } = await supabase.rpc('can_delete_image_storage', {
+      p_storage_path: img.storage_path,
+    });
+
     const { error: dbError } = await supabase.from('images').delete().eq('id', img.id);
     if (dbError) {
       setError(dbError.message);
@@ -129,8 +133,10 @@ export default function LibraryPage() {
       return;
     }
 
-    await supabase.storage.from('card-images').remove([img.storage_path]);
-    invalidateSignedUrl(img.storage_path);
+    if (canDeleteFile) {
+      await supabase.storage.from('card-images').remove([img.storage_path]);
+      invalidateSignedUrl(img.storage_path);
+    }
     setImages((prev) => prev.filter((item) => item.id !== img.id));
     setDeletingId(null);
   };

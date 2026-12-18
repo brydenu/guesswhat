@@ -1,9 +1,13 @@
-import { Loader2, Maximize2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Maximize2, RotateCcw } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
+import CardPhoto from '../CardPhoto';
 
 interface FlipCardProps {
   label: string;
   imageUrl?: string;
+  imageUnavailable?: boolean;
+  hideName?: boolean;
+  foundSecret?: boolean;
   flipped: boolean;
   disabled?: boolean;
   compact?: boolean;
@@ -15,6 +19,9 @@ interface FlipCardProps {
 export default function FlipCard({
   label,
   imageUrl,
+  imageUnavailable = false,
+  hideName = false,
+  foundSecret = false,
   flipped,
   disabled = false,
   compact = false,
@@ -31,33 +38,20 @@ export default function FlipCard({
   const frontContent = (
     <>
       <div className="relative flex-1 overflow-hidden bg-tabletop">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={label}
-            draggable={false}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-ink-muted">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
+        <CardPhoto
+          src={imageUrl}
+          alt={hideName ? 'Character card' : label}
+          unavailable={imageUnavailable}
+          draggable={false}
+          className="h-full w-full object-cover"
+        />
+        {foundSecret && (
+          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-sm bg-sage px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow">
+            <CheckCircle2 className="h-3 w-3" />
+            Found
+          </span>
         )}
-      </div>
-      <div
-        className={`flex items-center justify-between gap-1 border-t-2 border-tray bg-card-paper ${
-          compact ? 'px-1.5 py-1' : 'px-2 py-1.5'
-        }`}
-      >
-        <p
-          className={`min-w-0 flex-1 truncate text-left font-bold text-ink ${
-            compact ? 'text-[10px]' : 'text-xs'
-          }`}
-          title={label}
-        >
-          {label}
-        </p>
-        {onZoom && (
+        {hideName && onZoom && (
           <button
             type="button"
             tabIndex={flipped ? -1 : 0}
@@ -65,9 +59,9 @@ export default function FlipCard({
               e.stopPropagation();
               onZoom();
             }}
-            title={`Enlarge ${label}`}
-            aria-label={`Enlarge ${label}`}
-            className={`flex shrink-0 items-center justify-center rounded-sm border border-border-warm bg-tabletop text-ink-muted transition hover:border-tray hover:bg-tray hover:text-tray-ink ${
+            title="Enlarge photo"
+            aria-label="Enlarge photo"
+            className={`absolute bottom-1.5 right-1.5 flex shrink-0 items-center justify-center rounded-sm bg-black/70 text-white transition hover:bg-tray hover:text-tray-ink ${
               compact ? 'h-5 w-5' : 'h-6 w-6'
             }`}
           >
@@ -75,13 +69,48 @@ export default function FlipCard({
           </button>
         )}
       </div>
+      {!hideName && (
+        <div
+          className={`flex items-center justify-between gap-1 border-t-2 border-tray bg-card-paper ${
+            compact ? 'px-1.5 py-1' : 'px-2 py-1.5'
+          }`}
+        >
+          <p
+            className={`min-w-0 flex-1 truncate text-left font-bold text-ink ${
+              compact ? 'text-[10px]' : 'text-xs'
+            }`}
+            title={label}
+          >
+            {label}
+          </p>
+          {onZoom && (
+            <button
+              type="button"
+              tabIndex={flipped ? -1 : 0}
+              onClick={(e) => {
+                e.stopPropagation();
+                onZoom();
+              }}
+              title={`Enlarge ${label}`}
+              aria-label={`Enlarge ${label}`}
+              className={`flex shrink-0 items-center justify-center rounded-sm border border-border-warm bg-tabletop text-ink-muted transition hover:border-tray hover:bg-tray hover:text-tray-ink ${
+                compact ? 'h-5 w-5' : 'h-6 w-6'
+              }`}
+            >
+              <Maximize2 className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 
   const backContent = (
     <>
       <RotateCcw className="h-4 w-4 opacity-0 transition-opacity duration-150 group-hover:opacity-90" />
-      <span className="line-clamp-2 w-full px-1 text-xs font-bold opacity-85">{label}</span>
+      {!hideName && (
+        <span className="line-clamp-2 w-full px-1 text-xs font-bold opacity-85">{label}</span>
+      )}
     </>
   );
 

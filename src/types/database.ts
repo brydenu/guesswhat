@@ -363,21 +363,27 @@ export type Database = {
       }
       match_secrets: {
         Row: {
+          found_secret_card_ids: number[]
           match_id: number
           picked_at: string
+          second_secret_match_card_id: number | null
           secret_match_card_id: number
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          found_secret_card_ids?: number[]
           match_id: number
           picked_at?: string
+          second_secret_match_card_id?: number | null
           secret_match_card_id: number
           user_id: string
         }
         Update: {
+          found_secret_card_ids?: number[]
           match_id?: number
           picked_at?: string
+          second_secret_match_card_id?: number | null
           secret_match_card_id?: number
           user_id?: string
         }
@@ -387,6 +393,13 @@ export type Database = {
             columns: ["match_id"]
             isOneToOne: false
             referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_secrets_second_secret_match_card_id_fkey"
+            columns: ["second_secret_match_card_id"]
+            isOneToOne: false
+            referencedRelation: "match_cards"
             referencedColumns: ["id"]
           },
           {
@@ -408,23 +421,33 @@ export type Database = {
       matches: {
         Row: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -433,23 +456,33 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_free_text_answers?: boolean
+          board_title_snapshot?: string | null
           card_count?: number
           created_at?: string
           current_turn_user_id?: string | null
+          double_secret_guess_mode?: string
           finished_at?: string | null
           game_mode?: string
           guest_id?: string | null
           guest_remaining_count?: number
+          hide_card_names?: boolean
           host_id: string
           host_remaining_count?: number
           id?: never
+          question_limit?: number | null
           rematch_match_id?: number | null
           room_code: string
+          secret_count?: number
           secret_selection?: string
+          series_best_of?: number | null
+          series_id?: string
           source_board_id?: number | null
           started_at?: string | null
           status?: string
           turn_phase?: string
+          turn_started_at?: string | null
+          turn_timer_action?: string
+          turn_timer_seconds?: number | null
           updated_at?: string
           win_reason?: string | null
           winner_id?: string | null
@@ -457,23 +490,33 @@ export type Database = {
         }
         Update: {
           allow_free_text_answers?: boolean
+          board_title_snapshot?: string | null
           card_count?: number
           created_at?: string
           current_turn_user_id?: string | null
+          double_secret_guess_mode?: string
           finished_at?: string | null
           game_mode?: string
           guest_id?: string | null
           guest_remaining_count?: number
+          hide_card_names?: boolean
           host_id?: string
           host_remaining_count?: number
           id?: never
+          question_limit?: number | null
           rematch_match_id?: number | null
           room_code?: string
+          secret_count?: number
           secret_selection?: string
+          series_best_of?: number | null
+          series_id?: string
           source_board_id?: number | null
           started_at?: string | null
           status?: string
           turn_phase?: string
+          turn_started_at?: string | null
+          turn_timer_action?: string
+          turn_timer_seconds?: number | null
           updated_at?: string
           win_reason?: string | null
           winner_id?: string | null
@@ -564,23 +607,33 @@ export type Database = {
         Args: { p_answer: string; p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -597,23 +650,33 @@ export type Database = {
         Args: { p_match_id: number; p_question: string }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -626,27 +689,41 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      can_delete_image_storage: {
+        Args: { p_storage_path: string }
+        Returns: boolean
+      }
       create_rematch: {
         Args: { p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -663,23 +740,76 @@ export type Database = {
         Args: { p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
+          updated_at: string
+          win_reason: string | null
+          winner_id: string | null
+          wrong_guess_rule: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "matches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      enforce_turn_timeout: {
+        Args: { p_match_id: number }
+        Returns: {
+          allow_free_text_answers: boolean
+          board_title_snapshot: string | null
+          card_count: number
+          created_at: string
+          current_turn_user_id: string | null
+          double_secret_guess_mode: string
+          finished_at: string | null
+          game_mode: string
+          guest_id: string | null
+          guest_remaining_count: number
+          hide_card_names: boolean
+          host_id: string
+          host_remaining_count: number
+          id: number
+          question_limit: number | null
+          rematch_match_id: number | null
+          room_code: string
+          secret_count: number
+          secret_selection: string
+          series_best_of: number | null
+          series_id: string
+          source_board_id: number | null
+          started_at: string | null
+          status: string
+          turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -696,23 +826,33 @@ export type Database = {
         Args: { p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -750,23 +890,33 @@ export type Database = {
         Args: { p_room_code: string }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -781,26 +931,40 @@ export type Database = {
       }
       leave_match_lobby: { Args: { p_match_id: number }; Returns: undefined }
       pick_secret_card: {
-        Args: { p_match_card_id: number; p_match_id: number }
+        Args: {
+          p_match_card_id: number
+          p_match_id: number
+          p_second_match_card_id?: number
+        }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -817,23 +981,33 @@ export type Database = {
         Args: { p_allow: boolean; p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -850,23 +1024,33 @@ export type Database = {
         Args: { p_match_id: number }
         Returns: {
           allow_free_text_answers: boolean
+          board_title_snapshot: string | null
           card_count: number
           created_at: string
           current_turn_user_id: string | null
+          double_secret_guess_mode: string
           finished_at: string | null
           game_mode: string
           guest_id: string | null
           guest_remaining_count: number
+          hide_card_names: boolean
           host_id: string
           host_remaining_count: number
           id: number
+          question_limit: number | null
           rematch_match_id: number | null
           room_code: string
+          secret_count: number
           secret_selection: string
+          series_best_of: number | null
+          series_id: string
           source_board_id: number | null
           started_at: string | null
           status: string
           turn_phase: string
+          turn_started_at: string | null
+          turn_timer_action: string
+          turn_timer_seconds: number | null
           updated_at: string
           win_reason: string | null
           winner_id: string | null
@@ -880,7 +1064,11 @@ export type Database = {
         }
       }
       submit_guess: {
-        Args: { p_guessed_match_card_id: number; p_match_id: number }
+        Args: {
+          p_guessed_match_card_id: number
+          p_match_id: number
+          p_second_guessed_match_card_id?: number
+        }
         Returns: Json
       }
     }

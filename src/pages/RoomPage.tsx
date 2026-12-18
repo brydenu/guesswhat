@@ -5,12 +5,14 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  ChevronDown,
   Copy,
   Link2,
   Loader2,
   LogOut,
   Play,
   Send,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
   Users,
@@ -18,7 +20,12 @@ import {
   WifiOff,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import CardPhoto from '../components/CardPhoto';
 import LiveMatchView from '../components/game/LiveMatchView';
+import SessionScorePill, {
+  computeSessionScore,
+  type SessionScore,
+} from '../components/game/SessionScorePill';
 import { getAvatarPublicUrl, useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useSignedImageUrls } from '../hooks/useSignedImageUrls';
@@ -51,6 +58,9 @@ export default function RoomPage() {
   const [friends, setFriends] = useState<SeatProfile[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
   const [liveBoardColors, setLiveBoardColors] = useState<Record<string, string>>({});
+  const [seriesFinishedMatches, setSeriesFinishedMatches] = useState<
+    Array<{ id: number; winner_id: string | null }>
+  >([]);
 
   const roomChannelRef = useRef<RealtimeChannel | null>(null);
   const trayColorRef = useRef(trayColor);
@@ -64,6 +74,7 @@ export default function RoomPage() {
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [updatingRule, setUpdatingRule] = useState(false);
+  const [twistsOpen, setTwistsOpen] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const loadProfiles = useCallback(async (hostId: string, guestId: string | null) => {
@@ -136,6 +147,29 @@ export default function RoomPage() {
   useEffect(() => {
     void loadRoom();
   }, [loadRoom]);
+
+  // Load Chess.com-style session / Best-of-N series scoreboard whenever series or status updates
+  useEffect(() => {
+    if (!match?.series_id) {
+      setSeriesFinishedMatches([]);
+      return;
+    }
+    let active = true;
+    async function loadSeries() {
+      const { data } = await supabase
+        .from('matches')
+        .select('id, winner_id')
+        .eq('series_id', match!.series_id)
+        .eq('status', 'finished');
+      if (active && data) {
+        setSeriesFinishedMatches(data);
+      }
+    }
+    void loadSeries();
+    return () => {
+      active = false;
+    };
+  }, [match?.series_id, match?.status, match?.winner_id]);
 
   // Realtime subscription: Postgres Changes on this match + Presence
   useEffect(() => {
@@ -219,7 +253,7 @@ export default function RoomPage() {
   }, [trayColor, user]);
 
   const storagePaths = useMemo(() => cards.map((c) => c.storage_path_snapshot), [cards]);
-  const { urls } = useSignedImageUrls(storagePaths);
+  const { urls, failedPaths } = useSignedImageUrls(storagePaths);
 
   const isHost = Boolean(match && user && match.host_id === user.id);
 
@@ -236,7 +270,20 @@ export default function RoomPage() {
 
   const handleUpdateRule = async (
     patch: Partial<
-      Pick<MatchRow, 'game_mode' | 'secret_selection' | 'wrong_guess_rule' | 'allow_free_text_answers'>
+      Pick<
+        MatchRow,
+        | 'game_mode'
+        | 'secret_selection'
+        | 'wrong_guess_rule'
+        | 'allow_free_text_answers'
+        | 'series_best_of'
+        | 'hide_card_names'
+        | 'question_limit'
+        | 'turn_timer_seconds'
+        | 'turn_timer_action'
+        | 'secret_count'
+        | 'double_secret_guess_mode'
+      >
     >
   ) => {
     if (!match || !isHost || match.status !== 'lobby') return;
@@ -323,6 +370,13 @@ export default function RoomPage() {
     return { ...guestProfile, board_color: liveColor };
   }, [guestProfile, liveBoardColors, trayColor, user?.id]);
 
+  const sessionScore = useMemo<SessionScore>(() => {
+    if (!user) {
+      return computeSessionScore([], '', match?.series_best_of ?? null);
+    }
+    return computeSessionScore(seriesFinishedMatches, user.id, match?.series_best_of ?? null);
+  }, [seriesFinishedMatches, user, match?.series_best_of]);
+
   if (loading) {
     return (
       <AppShell>
@@ -361,10 +415,12 @@ export default function RoomPage() {
           match={match}
           cards={cards}
           urls={urls}
+          failedPaths={failedPaths}
           currentUserId={user.id}
           hostProfile={effectiveHostProfile}
           guestProfile={effectiveGuestProfile}
           onlineUserIds={onlineUserIds}
+          sessionScore={sessionScore}
           onMatchUpdated={(updated) => setMatch(updated)}
         />
       </AppShell>
@@ -380,11 +436,28 @@ export default function RoomPage() {
       {/* Room Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-coral-soft px-2.5 py-0.5 text-[11px] font-bold uppercase text-coral-dark">
               Live Lobby
             </span>
+            <span className="text-xs font-bold text-ink">
+              {match.board_title_snapshot ?? 'Custom Mix'}
+            </span>
+            <span className="text-xs text-ink-muted">·</span>
             <span className="text-xs font-semibold text-ink-muted">{cards.length} cards</span>
+            {(sessionScore.roundsCompleted > 0 || sessionScore.bestOf) && (
+              <SessionScorePill
+                score={sessionScore}
+                myName="You"
+                opponentName={
+                  (isHost
+                    ? effectiveGuestProfile?.display_name || effectiveGuestProfile?.username
+                    : effectiveHostProfile?.display_name || effectiveHostProfile?.username) ||
+                  'Opponent'
+                }
+                variant="compact"
+              />
+            )}
           </div>
           <div className="flex items-center gap-3">
             <h1 className="font-mono text-3xl font-bold tracking-widest text-ink">
@@ -536,8 +609,8 @@ export default function RoomPage() {
             />
           </div>
 
-          {match.game_mode === 'structured' && (
-            <div className="mt-3 border-t border-border-warm pt-3">
+          <div className="mt-3 grid gap-3 border-t border-border-warm pt-3 sm:grid-cols-2">
+            {match.game_mode === 'structured' && (
               <LobbyRuleToggle
                 label="Answer Format (also changeable mid-game)"
                 value={match.allow_free_text_answers ? 'free_text' : 'yes_no'}
@@ -550,8 +623,172 @@ export default function RoomPage() {
                   void handleUpdateRule({ allow_free_text_answers: value === 'free_text' })
                 }
               />
+            )}
+
+            <LobbyRuleToggle
+              label="Match Series"
+              value={match.series_best_of ? String(match.series_best_of) : 'open'}
+              disabled={!isHost || updatingRule || sessionScore.roundsCompleted > 0}
+              options={[
+                { value: 'open', label: 'Open Session (Rematch)' },
+                { value: '3', label: 'Best of 3' },
+                { value: '5', label: 'Best of 5' },
+                { value: '7', label: 'Best of 7' },
+              ]}
+              onChange={(value) =>
+                void handleUpdateRule({
+                  series_best_of: value === 'open' ? null : Number(value),
+                })
+              }
+            />
+          </div>
+
+          {/* Collapsible Lobby Twist Rules */}
+          <div className="mt-3 overflow-hidden rounded-sm border border-border-warm bg-tabletop/50">
+            <button
+              type="button"
+              onClick={() => setTwistsOpen((v) => !v)}
+              aria-expanded={twistsOpen}
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition hover:bg-tabletop"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-cobalt" />
+                <span className="text-xs font-bold uppercase tracking-wider text-ink">
+                  Twist Rules
+                </span>
+                {match.hide_card_names && (
+                  <span className="rounded-sm bg-cobalt-soft px-1.5 py-0.5 text-[10px] font-bold text-cobalt-dark">
+                    No-Names
+                  </span>
+                )}
+                {match.secret_count === 2 && (
+                  <span className="rounded-sm bg-cobalt-soft px-1.5 py-0.5 text-[10px] font-bold text-cobalt-dark">
+                    Double Secret
+                  </span>
+                )}
+                {match.game_mode === 'structured' && match.question_limit && (
+                  <span className="rounded-sm bg-cobalt-soft px-1.5 py-0.5 font-mono text-[10px] font-bold text-cobalt-dark">
+                    Max {match.question_limit} Qs
+                  </span>
+                )}
+                {match.game_mode === 'structured' && match.turn_timer_seconds && (
+                  <span className="rounded-sm bg-cobalt-soft px-1.5 py-0.5 font-mono text-[10px] font-bold text-cobalt-dark">
+                    {match.turn_timer_seconds}s ({match.turn_timer_action})
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-ink-muted transition-transform duration-200 ${
+                  twistsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <div className="wg-accordion" data-open={twistsOpen ? 'true' : 'false'}>
+              <div>
+                <div className="grid gap-3 border-t border-border-warm p-3.5 sm:grid-cols-2">
+                  <LobbyRuleToggle
+                    label="Card Names"
+                    value={match.hide_card_names ? 'hidden' : 'shown'}
+                    disabled={!isHost || updatingRule}
+                    options={[
+                      { value: 'shown', label: 'Show Names' },
+                      { value: 'hidden', label: 'No-Names Mode' },
+                    ]}
+                    onChange={(value) =>
+                      void handleUpdateRule({ hide_card_names: value === 'hidden' })
+                    }
+                  />
+
+                  <LobbyRuleToggle
+                    label="Secret Cards"
+                    value={String(match.secret_count)}
+                    disabled={!isHost || updatingRule}
+                    options={[
+                      { value: '1', label: 'Classic (1 Secret)' },
+                      { value: '2', label: 'Double Secret (2)' },
+                    ]}
+                    onChange={(value) => void handleUpdateRule({ secret_count: Number(value) })}
+                  />
+
+                  {match.secret_count === 2 && (
+                    <div className="sm:col-span-2">
+                      <LobbyRuleToggle
+                        label="Double Secret Guess Mode"
+                        value={match.double_secret_guess_mode}
+                        disabled={!isHost || updatingRule}
+                        options={[
+                          { value: 'one_by_one', label: 'One by One (pass turn after 1st)' },
+                          { value: 'bonus_turn', label: 'Bonus Turn (go again after 1st)' },
+                          { value: 'both_at_once', label: 'Both at Once (guess 2 together)' },
+                        ]}
+                        onChange={(value) =>
+                          void handleUpdateRule({ double_secret_guess_mode: value })
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {match.game_mode === 'structured' && (
+                    <>
+                      <LobbyRuleToggle
+                        label="Question Limit"
+                        value={match.question_limit ? String(match.question_limit) : 'none'}
+                        disabled={!isHost || updatingRule}
+                        options={[
+                          { value: 'none', label: 'Unlimited' },
+                          { value: '3', label: '3 Questions' },
+                          { value: '5', label: '5 Questions' },
+                          { value: '7', label: '7 Questions' },
+                          { value: '10', label: '10 Questions' },
+                        ]}
+                        onChange={(value) =>
+                          void handleUpdateRule({
+                            question_limit: value === 'none' ? null : Number(value),
+                          })
+                        }
+                      />
+
+                      <LobbyRuleToggle
+                        label="Turn Timer"
+                        value={match.turn_timer_seconds ? String(match.turn_timer_seconds) : 'off'}
+                        disabled={!isHost || updatingRule}
+                        options={[
+                          { value: 'off', label: 'Off' },
+                          { value: '30', label: '30 seconds' },
+                          { value: '60', label: '60 seconds' },
+                          { value: '90', label: '90 seconds' },
+                        ]}
+                        onChange={(value) =>
+                          void handleUpdateRule({
+                            turn_timer_seconds: value === 'off' ? null : Number(value),
+                          })
+                        }
+                      />
+
+                      {match.turn_timer_seconds !== null && (
+                        <div className="sm:col-span-2">
+                          <LobbyRuleToggle
+                            label="On Turn Timer 0s"
+                            value={match.turn_timer_action}
+                            disabled={!isHost || updatingRule}
+                            options={[
+                              { value: 'soft', label: 'Soft Visual (warn only)' },
+                              { value: 'auto_pass', label: 'Auto-Pass Turn' },
+                              { value: 'forfeit', label: 'Forfeit Round' },
+                            ]}
+                            onChange={(value) =>
+                              void handleUpdateRule({ turn_timer_action: value })
+                            }
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* Invite Friends (Host) */}
@@ -636,18 +873,14 @@ export default function RoomPage() {
                 className="overflow-hidden rounded-xl border border-border-warm bg-tabletop"
               >
                 <div className="aspect-square bg-tabletop-deep">
-                  {url ? (
-                    <img
-                      src={url}
-                      alt={card.label_snapshot}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-ink-muted">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    </div>
-                  )}
+                  <CardPhoto
+                    src={url}
+                    alt={card.label_snapshot}
+                    unavailable={failedPaths.has(card.storage_path_snapshot)}
+                    loading="lazy"
+                    iconSizeClass="h-4 w-4"
+                    className="h-full w-full object-cover"
+                  />
                 </div>
                 <p className="truncate px-2 py-1.5 text-center text-[11px] font-bold text-ink">
                   {card.label_snapshot}

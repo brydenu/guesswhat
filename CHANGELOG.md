@@ -2,6 +2,46 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.3.0] - 2026-12-18
+
+### Stats, Match History & Active Room Upgrades
+- **Player Stats & Head-to-Head Match History (`/stats`):**
+  - Added `src/lib/stats.ts` and `src/pages/StatsPage.tsx`, linked from the desktop Navbar, mobile bottom bar, and account menu.
+  - Displays overall and per-opponent head-to-head statistics: total wins, win percentage, average questions before guessing, guess accuracy, wins by correct guess vs. opponent's wrong guess (with % of wins and % of all games), plus a filterable chronological Match History feed.
+- **Richer Active Room Cards & Private Deck Name Snapshot (`add_match_board_title_snapshot` migration):**
+  - Added `ActiveRoomCard` (`src/components/ActiveRoomCard.tsx`) showing who you are playing against (`vs. <Name>`), live turn status badge, deck title, and live flipped-down card counts for both players (`You flipped X/N` vs. opponent).
+  - Snapshotted `matches.board_title_snapshot` at match creation and across rematches so Player 2 always sees the true deck name even when Player 1's board is private.
+  - Filtered active rooms strictly to participant matches and refreshed on invite changes so declined invitations disappear immediately from "Your Open Rooms".
+- **Tabletop Polish:**
+  - Added crisp `2px` outlines in the opponent's personal color on folded-down opponent mini-cards (`OpponentMiniBoard`) for higher contrast.
+  - Thinned the mobile secret card border to `1px` and renamed `"Flip All Up"` to `"Unflip All"`.
+
+### Phase A — Edge-Case Hardening & Core Polish
+- **Match-Safe Image Deletion (`protect_active_match_images` migration):**
+  - Added `public.can_delete_image_storage(p_storage_path)` RPC so deleting an image from `LibraryPage` preserves the underlying storage object if any active or historical `match_cards` row still references it.
+- **Graceful Missing-Image Fallbacks:**
+  - Extended `useSignedImageUrls` to track `failedPaths` and introduced reusable `CardPhoto` (`src/components/CardPhoto.tsx`) so broken or deleted images show a clean `ImageOff` fallback instead of infinite spinners across all game views and modals.
+- **Guess Modal Polish (`GuessModal`):**
+  - Resets search and selection state cleanly when reopened, closes on `Escape`, and auto-selects when the exact required number of standing cards remains.
+
+### Phase B — Chess.com-Style Rematch Session Scoreboard & Series Mode
+- **Series Tracking (`add_match_series_tracking` migration):**
+  - Added `matches.series_id` (indexed) and `matches.series_best_of` (`null`, `3`, `5`, or `7`), and updated `create_rematch` to carry `series_id` across rematches and start a fresh series once a Best-of-N set is clinched.
+- **Live Session Scoreboard (`SessionScorePill`):**
+  - Added `src/components/game/SessionScorePill.tsx` (`compact` and `card` variants) showing the live `You W – L Opponent` session record, round counter, and Best-of-N clinch status across `CreateMatchWizardPage`, `RoomPage`, `LiveMatchView`, and `GameOverModal`.
+
+### Phase C — Progressive-Disclosure Game Twists
+- **Database Schema & Authoritative Twist RPCs (`add_match_twist_columns`, `update_match_flow_rpcs_for_twists`, `update_guess_and_timeout_rpcs` migrations):**
+  - Added `hide_card_names`, `question_limit`, `turn_timer_seconds`, `turn_timer_action` (`soft` / `auto_pass` / `forfeit`), `turn_started_at`, `secret_count` (`1` / `2`), and `double_secret_guess_mode` (`one_by_one` / `bonus_turn` / `both_at_once`) to `matches`, plus `second_secret_match_card_id` and `found_secret_card_ids` to `match_secrets`.
+  - Updated `start_match`, `pick_secret_card`, `ask_question`, `answer_question`, `end_turn`, `submit_guess`, and `create_rematch`, and added server-verified `enforce_turn_timeout`.
+- **Collapsible Twist Rules UI:**
+  - Added a progressive-disclosure **Twist Rules** accordion in `CreateMatchWizardPage` and `RoomPage` (host-editable in lobby, live read-only badges for guests) with nested options for Turn Timer actions and Double Secret guess rules.
+- **Live Gameplay Twist Support:**
+  - **No-Names Mode:** Hides card labels across `FlipCard`, `SecretPickView`, `GuessModal`, `CardZoomModal`, and secret card holders during active play; reveals names on Game Over.
+  - **Question Limit:** Tracks remaining questions per player and prompts a final guess when `0` remain.
+  - **Turn Timer:** Displays a live synced countdown pill with warning highlight, audio chime, and server-verified timeout handling (`soft`, `auto_pass`, or `forfeit`).
+  - **Double Secret:** Supports picking 2 distinct secrets, side-by-side desktop and dual mobile secret holders, `Found` badges on discovered secrets, partial-find banners, 2-card guessing in `both_at_once` mode, and full 4-card reveal in `GameOverModal`.
+
 ## [0.2.0] - 2026-12-18
 
 ### Visual Identity, Themes & Personalization
