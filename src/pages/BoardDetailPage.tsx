@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, Pencil, Play, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Loader2, Pencil, Play, Share2, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSignedImageUrls } from '../hooks/useSignedImageUrls';
 import { supabase } from '../lib/supabase';
@@ -33,6 +33,7 @@ export default function BoardDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!boardId) {
@@ -179,6 +180,33 @@ export default function BoardDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(board.visibility === 'public' || board.visibility === 'friends') && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  setCopiedLink(true);
+                  window.setTimeout(() => setCopiedLink(false), 2000);
+                } catch {
+                  setError('Could not copy link to clipboard.');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-border-warm bg-tabletop px-3.5 py-2.5 text-xs font-bold text-ink transition hover:border-cobalt hover:bg-tabletop-deep"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-sage" />
+                  Link Copied
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5 text-cobalt" />
+                  Copy Share Link
+                </>
+              )}
+            </button>
+          )}
           {board.cards.length >= 4 && (
             <Link
               to={`/play/new?board=${board.id}`}

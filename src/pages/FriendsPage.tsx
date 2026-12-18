@@ -9,6 +9,7 @@ import {
   Gamepad2,
   Layers,
   Loader2,
+  MessageCircle,
   Play,
   Search,
   UserCheck,
@@ -55,8 +56,13 @@ type FriendsTab = 'friends' | 'requests' | 'add';
 export default function FriendsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { friendshipsVersion, pendingInvites, declineInvite, refreshNotifications } =
-    useRealtimeNotifications();
+  const {
+    friendshipsVersion,
+    pendingInvites,
+    declineInvite,
+    refreshNotifications,
+    openChatDrawer,
+  } = useRealtimeNotifications();
 
   const [tab, setTab] = useState<FriendsTab>('friends');
   const [friendships, setFriendships] = useState<FriendshipItem[]>([]);
@@ -417,6 +423,15 @@ export default function FriendsPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openChatDrawer(friend.other.id)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-border-warm bg-card-paper px-3 py-1.5 text-xs font-bold text-ink hover:bg-tabletop-deep"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5 text-cobalt" />
+                          Message
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => void handleToggleFriendBoards(friend.other.id)}

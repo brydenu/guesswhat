@@ -7,6 +7,7 @@ import {
   Layers,
   LogIn,
   LogOut,
+  MessageCircle,
   Play,
   User as UserIcon,
   Users,
@@ -21,7 +22,13 @@ import CustomizePopover from './CustomizePopover';
 
 export default function Navbar() {
   const { user, profile, signOut } = useAuth();
-  const { pendingFriendRequestsCount, pendingInvites } = useRealtimeNotifications();
+  const {
+    pendingFriendRequestsCount,
+    pendingInvites,
+    unreadMessagesCount,
+    yourTurnCount,
+    openChatDrawer,
+  } = useRealtimeNotifications();
   const { soundEnabled, toggleSound } = useTheme();
   const navigate = useNavigate();
 
@@ -43,12 +50,34 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', onOutside);
   }, [accountOpen]);
 
+  const playAlertCount = pendingInvites.length + yourTurnCount;
+
   const navItems = [
-    { to: '/play', label: 'Play', icon: Play, badge: pendingInvites.length },
-    { to: '/boards', label: 'Boards', icon: Layers, badge: 0 },
-    { to: '/library', label: 'Library', icon: Image, badge: 0 },
-    { to: '/friends', label: 'Friends', icon: Users, badge: pendingFriendRequestsCount },
-    { to: '/stats', label: 'Stats', icon: BarChart3, badge: 0 },
+    {
+      to: '/play',
+      label: 'Play',
+      icon: Play,
+      badge: playAlertCount,
+      badgeTitle:
+        playAlertCount > 0
+          ? [
+              yourTurnCount > 0 ? `${yourTurnCount} waiting on your turn` : '',
+              pendingInvites.length > 0 ? `${pendingInvites.length} pending invite(s)` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : undefined,
+    },
+    { to: '/boards', label: 'Boards', icon: Layers, badge: 0, badgeTitle: undefined },
+    { to: '/library', label: 'Library', icon: Image, badge: 0, badgeTitle: undefined },
+    {
+      to: '/friends',
+      label: 'Friends',
+      icon: Users,
+      badge: pendingFriendRequestsCount,
+      badgeTitle: undefined,
+    },
+    { to: '/stats', label: 'Stats', icon: BarChart3, badge: 0, badgeTitle: undefined },
   ];
 
   const handleSignOut = async () => {
@@ -76,10 +105,11 @@ export default function Navbar() {
           {/* Desktop Center Navigation */}
           {isSignedIn && (
             <nav className="hidden items-center gap-1 md:flex">
-              {navItems.map(({ to, label, icon: Icon, badge }) => (
+              {navItems.map(({ to, label, icon: Icon, badge, badgeTitle }) => (
                 <NavLink
                   key={to}
                   to={to}
+                  title={badgeTitle}
                   className={({ isActive }) =>
                     `relative inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition ${
                       isActive
@@ -102,6 +132,27 @@ export default function Navbar() {
 
           {/* Right Controls */}
           <div className="flex shrink-0 items-center gap-2">
+            {isSignedIn && (
+              <button
+                type="button"
+                onClick={() => openChatDrawer()}
+                title={
+                  unreadMessagesCount > 0
+                    ? `Messages (${unreadMessagesCount} unread)`
+                    : 'Direct Messages'
+                }
+                aria-label="Direct Messages"
+                className="relative rounded-xl border border-border-warm bg-tabletop p-2 text-ink-muted transition hover:bg-tabletop-deep hover:text-ink"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {unreadMessagesCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-coral px-1 text-[9px] font-bold text-white">
+                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleSound}

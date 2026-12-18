@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppShell from './components/AppShell';
+import DirectMessagesDrawer from './components/DirectMessagesDrawer';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
 import { RealtimeNotificationsProvider } from './contexts/RealtimeNotificationsContext';
@@ -166,6 +167,7 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <DirectMessagesDrawer />
         </RealtimeNotificationsProvider>
       </ThemeProvider>
     </AuthProvider>

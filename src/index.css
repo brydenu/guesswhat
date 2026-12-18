@@ -619,3 +619,48 @@
 .wg-accordion > div {
   overflow: hidden;
 }
+
+/* Right-Side Slide-Over Drawer (Direct Messages) */
+.wg-drawer {
+  opacity: 0.7;
+  transform: translateX(100%);
+  transition:
+    opacity 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-drawer[data-state="open"] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.wg-drawer[data-state="closing"] {
+  opacity: 0.5;
+  transform: translateX(100%);
+  transition-duration: 165ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Floating Quick Mid-Game Reaction Chip */
+@keyframes wg-reaction-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(-22px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-38px) scale(0.94);
+  }
+}
+
+.wg-reaction-float {
+  animation: wg-reaction-rise 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

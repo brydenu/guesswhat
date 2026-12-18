@@ -2,6 +2,29 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.4.0] - 2026-12-18
+
+### Phase D — Instant Messaging, Async Turn Alerts & In-Game QOL
+- **Friends Direct Messaging (`add_direct_messages` migration & `DirectMessagesDrawer`):**
+  - Added `public.direct_messages` table with composite and partial unread indexes, a `BEFORE UPDATE` immutability trigger (restricting updates to `read_at` only), strict friend-gated RLS policies, and Realtime publication support.
+  - Built an animated slide-over **Messages** drawer (`src/components/DirectMessagesDrawer.tsx`) accessible from the Navbar Messages icon (with live unread badge) and from a new **Message** button on every friend card in `FriendsPage`.
+  - Supports real-time 1-on-1 delivery, optimistic instant send, friend list sorting by latest message, automatic mark-as-read, and a quick **Challenge** button inside each thread.
+- **Live Async Turn & Notification Alerts:**
+  - Extended `RealtimeNotificationsContext` to track live `unreadMessagesCount` and `yourTurnCount` across active Structured matches where a turn or answer is waiting on you.
+  - Added a live unread badge on the Navbar **Messages** icon and combined pending invites + waiting turns on the Navbar **Play** badge.
+  - Dynamically updates the browser tab title (`(Your Turn!) WhoGuesser`, `(Answer!) WhoGuesser`, `(Pick Secret) WhoGuesser`) during matches and resets cleanly on exit.
+- **In-Match Chat Tab (`LiveMatchView`):**
+  - Added a `Q&A` | `Chat` tab switcher inside the Match History panel (both desktop right column and mobile below-board section) with a live unread badge and inline chat composer so players can chat in Structured mode without cluttering Q&A History.
+- **Suspect Star / Highlight (`FlipCard` & `LiveMatchView`):**
+  - Added a toggleable gold Suspect Star button on every standing card (plus right-click shortcut) to highlight top suspects without flipping them down, persisted locally per match with a one-click clear chip.
+- **Board Search & Local Shuffle (`LiveMatchView`):**
+  - Added a local **Shuffle** button to randomize your own board grid order (great for side-by-side play).
+  - Added an inline **Find card...** search filter for decks with 16+ cards (automatically hidden in No-Names Mode).
+- **Quick Mid-Game Reactions (`LiveMatchView`):**
+  - Added an animated **Quick Reaction** popover (`Nice!`, `Whoa!`, `Hmm...`, `So Close!`, `Haha!`, `GG!`) powered by ephemeral Supabase Realtime Broadcast (`room-fx:<matchId>`, zero database writes) with floating reaction chips that respect Reduced Motion.
+- **One-Click Deck Share Link (`BoardDetailPage`):**
+  - Added a **Copy Share Link** button for `public` and `friends` boards with instant clipboard confirmation.
+
 ## [0.3.0] - 2026-12-18
 
 ### Stats, Match History & Active Room Upgrades

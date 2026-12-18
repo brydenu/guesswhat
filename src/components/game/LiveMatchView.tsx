@@ -18,7 +18,11 @@ import {
   MessageSquare,
   Mic,
   RotateCcw,
+  Search,
   Send,
+  Shuffle,
+  SmilePlus,
+  Star,
   Target,
   ThumbsDown,
   ThumbsUp,
@@ -27,6 +31,7 @@ import {
   Volume2,
   VolumeX,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
@@ -37,6 +42,7 @@ import {
   playFlipUp,
   playGuessSuspense,
   playQuestionChime,
+  playTick,
   playWrongBuzzer,
 } from '../../lib/sound';
 import { supabase } from '../../lib/supabase';
@@ -54,6 +60,22 @@ import SessionScorePill, { type SessionScore } from './SessionScorePill';
 type MatchRow = Tables<'matches'>;
 type MatchCardRow = Tables<'match_cards'>;
 type MatchEventRow = Tables<'match_events'>;
+
+const QUICK_REACTIONS = [
+  { id: 'nice', label: 'Nice!' },
+  { id: 'whoa', label: 'Whoa!' },
+  { id: 'hmm', label: 'Hmm...' },
+  { id: 'close', label: 'So Close!' },
+  { id: 'haha', label: 'Haha!' },
+  { id: 'gg', label: 'GG!' },
+] as const;
+
+interface FloatingReaction {
+  uid: string;
+  label: string;
+  senderName: string;
+  isMine: boolean;
+}
 
 interface SeatProfile {
   id: string;
@@ -151,6 +173,184 @@ export default function LiveMatchView({
   const [creatingRematch, setCreatingRematch] = useState(false);
   const [onlyStandingFilter, setOnlyStandingFilter] = useState(false);
 
+  // Phase D: History/Chat Tab, Suspect Stars, Local Board Search & Shuffle, Quick Reactions
+  const [historyTab, setHistoryTab] = useState<'qa' | 'chat'>('qa');
+  const historyTabRef = useRef(historyTab);
+  useEffect(() => {
+    historyTabRef.current = historyTab;
+  }, [historyTab]);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  const [starredIds, setStarredIds] = useState<number[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(`wg-stars-${match.id}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === 'number') : [];
+    } catch {
+      return [];
+    }
+  });
+  const [boardSearch, setBoardSearch] = useState('');
+  const [shuffledCardIds, setShuffledCardIds] = useState<number[] | null>(null);
+
+  const [reactionMenuOpen, setReactionMenuOpen] = useState(false);
+  const reactionMenuRef = useRef<HTMLDivElement>(null);
+  const reactionMenuPresence = useAnimatedPresence(reactionMenuOpen, 140);
+  const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
+  const fxChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastReactionSentAtRef = useRef(0);
+
+  // Sync starred cards when navigating between matches (e.g. instant rematch)
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`wg-stars-${match.id}`);
+      if (!raw) {
+        setStarredIds([]);
+      } else {
+        const parsed = JSON.parse(raw);
+        setStarredIds(
+          Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === 'number') : []
+        );
+      }
+    } catch {
+      setStarredIds([]);
+    }
+    setShuffledCardIds(null);
+    setBoardSearch('');
+    setUnreadChatCount(0);
+  }, [match.id]);
+
+  // Persist suspect stars locally per match
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(`wg-stars-${match.id}`, JSON.stringify(starredIds));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [match.id, starredIds]);
+
+  // Browser tab "(Your Turn!)" / "(Answer!)" alert
+  useEffect(() => {
+    if (match.status === 'picking') {
+      document.title = '(Pick Secret) WhoGuesser';
+    } else if (match.status === 'playing' && match.game_mode === 'structured') {
+      const waitingOnMyAnswer =
+        match.turn_phase === 'answer' && match.current_turn_user_id !== currentUserId;
+      const waitingOnMyTurn =
+        match.current_turn_user_id === currentUserId &&
+        (match.turn_phase === 'ask' || match.turn_phase === 'flip_or_guess');
+
+      if (waitingOnMyAnswer) {
+        document.title = '(Answer!) WhoGuesser';
+      } else if (waitingOnMyTurn) {
+        document.title = '(Your Turn!) WhoGuesser';
+      } else {
+        document.title = 'WhoGuesser';
+      }
+    } else {
+      document.title = 'WhoGuesser';
+    }
+
+    return () => {
+      document.title = 'WhoGuesser';
+    };
+  }, [
+    match.status,
+    match.game_mode,
+    match.turn_phase,
+    match.current_turn_user_id,
+    currentUserId,
+  ]);
+
+  // Close reaction popover on outside click / Escape
+  useEffect(() => {
+    if (!reactionMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (reactionMenuRef.current && !reactionMenuRef.current.contains(e.target as Node)) {
+        setReactionMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReactionMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [reactionMenuOpen]);
+
+  // Ephemeral Quick Reactions channel (Realtime Broadcast, zero DB writes)
+  const pushFloatingReaction = useCallback(
+    (label: string, senderName: string, isMine: boolean) => {
+      const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setFloatingReactions((prev) => [...prev.slice(-4), { uid, label, senderName, isMine }]);
+      window.setTimeout(() => {
+        setFloatingReactions((prev) => prev.filter((item) => item.uid !== uid));
+      }, 2450);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const fxChannel = supabase
+      .channel(`room-fx:${match.id}`, {
+        config: { broadcast: { self: false } },
+      })
+      .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+        const data = payload as {
+          label?: string;
+          senderName?: string;
+          senderId?: string;
+        } | null;
+        if (!data?.label || data.senderId === currentUserId) return;
+        playTick();
+        pushFloatingReaction(data.label, data.senderName || opponentName, false);
+      })
+      .subscribe();
+
+    fxChannelRef.current = fxChannel;
+    return () => {
+      fxChannelRef.current = null;
+      void supabase.removeChannel(fxChannel);
+    };
+  }, [match.id, currentUserId, opponentName, pushFloatingReaction]);
+
+  const handleSendReaction = (label: string) => {
+    const now = Date.now();
+    if (now - lastReactionSentAtRef.current < 650) return;
+    lastReactionSentAtRef.current = now;
+    setReactionMenuOpen(false);
+    playTick();
+    pushFloatingReaction(label, myName, true);
+    void fxChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'reaction',
+      payload: { label, senderName: myName, senderId: currentUserId },
+    });
+  };
+
+  const starredSet = useMemo(() => new Set(starredIds), [starredIds]);
+
+  const handleToggleStar = (cardId: number) => {
+    playTick();
+    setStarredIds((prev) =>
+      prev.includes(cardId) ? prev.filter((id) => id !== cardId) : [...prev, cardId]
+    );
+  };
+
+  const handleShuffleBoard = () => {
+    playTick();
+    const ids = cards.map((c) => c.id);
+    for (let i = ids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    setShuffledCardIds(ids);
+  };
+
   useEffect(() => {
     if (!matchMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -243,6 +443,11 @@ export default function LiveMatchView({
               } else if (nextEvent.event_type === 'answer') {
                 const ans = (nextEvent.payload as { answer?: string } | null)?.answer;
                 playAnswerTone(ans === 'no' ? 'no' : 'yes');
+              } else if (nextEvent.event_type === 'chat') {
+                playTick();
+                if (historyTabRef.current !== 'chat') {
+                  setUnreadChatCount((c) => c + 1);
+                }
               }
             }
             return [...prev, nextEvent];
@@ -651,9 +856,18 @@ export default function LiveMatchView({
 
   const myRemaining = Math.max(0, cards.length - flippedIds.length);
   const opponentRemaining = isHost ? match.guest_remaining_count : match.host_remaining_count;
-  const visibleCards = onlyStandingFilter
-    ? cards.filter((c) => !flippedSet.has(c.id))
+
+  const orderedCards = shuffledCardIds
+    ? shuffledCardIds
+        .map((id) => cardsById.get(id))
+        .filter((c): c is MatchCardRow => Boolean(c))
     : cards;
+  const searchTrimmed = !hideNamesNow ? boardSearch.trim().toLowerCase() : '';
+  const visibleCards = orderedCards.filter((c) => {
+    if (onlyStandingFilter && flippedSet.has(c.id)) return false;
+    if (searchTrimmed && !c.label_snapshot.toLowerCase().includes(searchTrimmed)) return false;
+    return true;
+  });
 
   const gridColsClass =
     cardsPerRow !== 'auto'
@@ -1138,34 +1352,105 @@ export default function LiveMatchView({
     );
   };
 
-  const renderHistoryCard = (variant: 'desktop' | 'mobile') => (
-    <div className="wg-card flex flex-col p-4">
-      <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-        {isStructured ? 'Q&A History' : 'Match Feed & Chat'}
-      </h3>
-      <div
-        className={`mt-3 space-y-2 overflow-y-auto pr-1 ${
-          variant === 'desktop' ? 'max-h-72' : 'max-h-80'
-        }`}
-      >
-        {events.length === 0 ? (
-          <p className="py-4 text-center text-xs text-ink-muted">Match started!</p>
-        ) : (
-          events.map((ev) => (
-            <EventBubble
-              key={ev.id}
-              event={ev}
-              currentUserId={currentUserId}
-              myName={myName}
-              opponentName={opponentName}
-              hideCardNames={hideNamesNow}
+  const qaEvents = events.filter((e) => e.event_type !== 'chat');
+  const chatEvents = events.filter((e) => e.event_type === 'chat');
+
+  const renderHistoryCard = (variant: 'desktop' | 'mobile') => {
+    const displayedEvents = historyTab === 'chat' ? chatEvents : qaEvents;
+
+    return (
+      <div className="wg-card flex flex-col p-4">
+        <div className="flex items-center justify-between gap-2 border-b border-border-warm pb-2.5">
+          <div className="grid w-full grid-cols-2 gap-1 rounded-sm bg-tabletop p-0.5">
+            <button
+              type="button"
+              onClick={() => setHistoryTab('qa')}
+              className={`rounded-sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                historyTab === 'qa'
+                  ? 'bg-card-paper text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {isStructured ? 'Q&A' : 'Log'} ({qaEvents.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryTab('chat');
+                setUnreadChatCount(0);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                historyTab === 'chat'
+                  ? 'bg-card-paper text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <span>Chat</span>
+              {unreadChatCount > 0 ? (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-coral px-1 text-[9px] font-extrabold text-white">
+                  {unreadChatCount}
+                </span>
+              ) : (
+                chatEvents.length > 0 && (
+                  <span className="text-[10px] opacity-70">({chatEvents.length})</span>
+                )
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`mt-3 space-y-2 overflow-y-auto pr-1 ${
+            variant === 'desktop' ? 'max-h-72' : 'max-h-80'
+          }`}
+        >
+          {displayedEvents.length === 0 ? (
+            <p className="py-4 text-center text-xs text-ink-muted">
+              {historyTab === 'chat'
+                ? 'No chat messages yet. Say hi!'
+                : 'Match started!'}
+            </p>
+          ) : (
+            displayedEvents.map((ev) => (
+              <EventBubble
+                key={ev.id}
+                event={ev}
+                currentUserId={currentUserId}
+                myName={myName}
+                opponentName={opponentName}
+                hideCardNames={hideNamesNow}
+              />
+            ))
+          )}
+          <div ref={variant === 'desktop' ? eventsEndRef : undefined} />
+        </div>
+
+        {historyTab === 'chat' && match.status === 'playing' && (
+          <form
+            onSubmit={(e) => void handleSendChat(e)}
+            className="mt-3 flex items-center gap-1.5 border-t border-border-warm pt-2.5"
+          >
+            <input
+              type="text"
+              maxLength={240}
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              placeholder={`Chat with ${opponentName}...`}
+              className="min-w-0 flex-1 rounded-sm border border-border-warm bg-tabletop px-2.5 py-1.5 text-xs text-ink outline-none focus:border-cobalt focus:bg-card-paper"
             />
-          ))
+            <button
+              type="submit"
+              disabled={!chatText.trim()}
+              aria-label="Send chat message"
+              className="wg-btn-secondary shrink-0 rounded-sm p-2 disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
         )}
-        <div ref={variant === 'desktop' ? eventsEndRef : undefined} />
       </div>
-    </div>
-  );
+    );
+  };
 
   const mySecretCardsList = [mySecretCard, mySecondSecretCard].filter(
     (c): c is MatchCardRow => Boolean(c)
@@ -1525,6 +1810,43 @@ export default function LiveMatchView({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Quick Mid-Game Reactions Popover */}
+          <div ref={reactionMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setReactionMenuOpen((v) => !v)}
+              aria-expanded={reactionMenuOpen}
+              title="Send a quick reaction"
+              aria-label="Send a quick reaction"
+              className="rounded-sm border border-border-warm bg-card-paper p-2 text-ink-muted transition hover:bg-tabletop hover:text-ink"
+            >
+              <SmilePlus className="h-4 w-4" />
+            </button>
+
+            {reactionMenuPresence.mounted && (
+              <div
+                data-state={reactionMenuPresence.state}
+                className="wg-surface wg-popover absolute right-0 top-11 z-50 w-48 p-2"
+              >
+                <p className="mb-1.5 px-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  Quick Reaction
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  {QUICK_REACTIONS.map((rx) => (
+                    <button
+                      key={rx.id}
+                      type="button"
+                      onClick={() => handleSendReaction(rx.label)}
+                      className="rounded-sm border border-border-warm bg-tabletop px-2 py-1.5 text-xs font-bold text-ink transition hover:border-cobalt hover:bg-cobalt-soft hover:text-cobalt-dark"
+                    >
+                      {rx.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           {match.status === 'finished' && (
             <button
               type="button"
@@ -1598,9 +1920,59 @@ export default function LiveMatchView({
                 </span>{' '}
                 standing
               </p>
+              {starredIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStarredIds([])}
+                  title="Clear all suspect stars"
+                  className="inline-flex items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 transition hover:bg-amber-500/20"
+                >
+                  <Star className="h-2.5 w-2.5 fill-current" />
+                  {starredIds.length}
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {cards.length >= 16 && !hideNamesNow && (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-muted" />
+                  <input
+                    type="text"
+                    value={boardSearch}
+                    onChange={(e) => setBoardSearch(e.target.value)}
+                    placeholder="Find card..."
+                    aria-label="Search cards on board"
+                    className="w-28 rounded-sm border border-border-warm bg-card-paper py-1 pl-6 pr-6 text-[11px] font-medium text-ink outline-none transition focus:w-36 focus:border-cobalt sm:w-32 sm:focus:w-40"
+                  />
+                  {boardSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setBoardSearch('')}
+                      aria-label="Clear card search"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleShuffleBoard}
+                title="Shuffle your local board order"
+                className={`inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-[11px] font-bold transition ${
+                  shuffledCardIds
+                    ? 'border-cobalt bg-cobalt-soft text-cobalt-dark'
+                    : 'border-border-warm bg-card-paper text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Shuffle className="h-3 w-3" />
+                Shuffle
+              </button>
+
               {match.status === 'playing' && undoHistory.length > 0 && (
                 <button
                   type="button"
@@ -1638,27 +2010,37 @@ export default function LiveMatchView({
           </div>
 
           {/* 3. YOUR CARDS (Individual Personal Color Borders, Open Table) */}
-          <div
-            style={customGridStyle}
-            className={`grid ${gridGapClass} ${gridColsClass}`}
-          >
-            {visibleCards.map((card, index) => (
-              <FlipCard
-                key={card.id}
-                label={card.label_snapshot}
-                imageUrl={urls[card.storage_path_snapshot]}
-                imageUnavailable={failedPaths?.has(card.storage_path_snapshot)}
-                hideName={hideNamesNow}
-                foundSecret={myFoundSecretIds.has(card.id)}
-                flipped={flippedSet.has(card.id)}
-                disabled={match.status !== 'playing'}
-                compact={isCompactCards}
-                dealIndex={index}
-                onClick={() => handleToggleCard(card.id)}
-                onZoom={() => setZoomCard(card)}
-              />
-            ))}
-          </div>
+          {visibleCards.length === 0 ? (
+            <div className="rounded-sm border border-dashed border-border-warm bg-card-paper px-4 py-10 text-center text-xs font-medium text-ink-muted">
+              No cards match your current filter.
+            </div>
+          ) : (
+            <div
+              style={customGridStyle}
+              className={`grid ${gridGapClass} ${gridColsClass}`}
+            >
+              {visibleCards.map((card, index) => (
+                <FlipCard
+                  key={card.id}
+                  label={card.label_snapshot}
+                  imageUrl={urls[card.storage_path_snapshot]}
+                  imageUnavailable={failedPaths?.has(card.storage_path_snapshot)}
+                  hideName={hideNamesNow}
+                  foundSecret={myFoundSecretIds.has(card.id)}
+                  starred={starredSet.has(card.id)}
+                  flipped={flippedSet.has(card.id)}
+                  disabled={match.status !== 'playing'}
+                  compact={isCompactCards}
+                  dealIndex={index}
+                  onClick={() => handleToggleCard(card.id)}
+                  onZoom={() => setZoomCard(card)}
+                  onToggleStar={
+                    match.status === 'playing' ? () => handleToggleStar(card.id) : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
 
           {/* 4. MOBILE ONLY: GUESS HISTORY UNDERNEATH ALL PHOTOS */}
           <div className="border-t border-border-warm pt-4 lg:hidden">
@@ -1795,6 +2177,30 @@ export default function LiveMatchView({
               Checking &ldquo;{lastSuspenseLabel}&rdquo;...
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Ephemeral Floating Quick Mid-Game Reactions */}
+      {floatingReactions.length > 0 && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 top-20 z-50 flex -translate-x-1/2 flex-col items-center gap-1.5"
+        >
+          {floatingReactions.map((rx) => (
+            <div
+              key={rx.uid}
+              className={`wg-reaction-float inline-flex items-center gap-2 rounded-sm border-2 px-3 py-1.5 text-xs font-extrabold shadow-md ${
+                rx.isMine
+                  ? 'border-coral bg-card-paper text-coral-dark'
+                  : 'border-cobalt bg-card-paper text-cobalt-dark'
+              }`}
+            >
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                {rx.senderName}
+              </span>
+              <span className="text-sm text-ink">{rx.label}</span>
+            </div>
+          ))}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { CheckCircle2, Maximize2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Maximize2, RotateCcw, Star } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import CardPhoto from '../CardPhoto';
 
@@ -8,12 +8,14 @@ interface FlipCardProps {
   imageUnavailable?: boolean;
   hideName?: boolean;
   foundSecret?: boolean;
+  starred?: boolean;
   flipped: boolean;
   disabled?: boolean;
   compact?: boolean;
   dealIndex?: number;
   onClick: () => void;
   onZoom?: () => void;
+  onToggleStar?: () => void;
 }
 
 export default function FlipCard({
@@ -22,12 +24,14 @@ export default function FlipCard({
   imageUnavailable = false,
   hideName = false,
   foundSecret = false,
+  starred = false,
   flipped,
   disabled = false,
   compact = false,
   dealIndex = 0,
   onClick,
   onZoom,
+  onToggleStar,
 }: FlipCardProps) {
   const { flipStyle, reducedMotion } = useTheme();
   const dealStyle =
@@ -51,29 +55,62 @@ export default function FlipCard({
             Found
           </span>
         )}
-        {hideName && onZoom && (
-          <button
-            type="button"
-            tabIndex={flipped ? -1 : 0}
-            onClick={(e) => {
-              e.stopPropagation();
-              onZoom();
-            }}
-            title="Enlarge photo"
-            aria-label="Enlarge photo"
-            className={`absolute bottom-1.5 right-1.5 flex shrink-0 items-center justify-center rounded-sm bg-black/70 text-white transition hover:bg-tray hover:text-tray-ink ${
-              compact ? 'h-5 w-5' : 'h-6 w-6'
-            }`}
+        {!foundSecret && starred && (
+          <span
+            title="Starred suspect"
+            className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-sm bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow"
           >
-            <Maximize2 className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
-          </button>
+            <Star className="h-2.5 w-2.5 fill-current" />
+            {!compact && 'Suspect'}
+          </span>
+        )}
+        {hideName && (onZoom || onToggleStar) && (
+          <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1">
+            {onToggleStar && !foundSecret && (
+              <button
+                type="button"
+                tabIndex={flipped ? -1 : 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleStar();
+                }}
+                title={starred ? 'Remove suspect star' : 'Star as suspect'}
+                aria-label={starred ? 'Remove suspect star' : 'Star as suspect'}
+                aria-pressed={starred}
+                className={`flex shrink-0 items-center justify-center rounded-sm transition ${
+                  starred
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-black/70 text-white hover:bg-amber-500'
+                } ${compact ? 'h-5 w-5' : 'h-6 w-6'}`}
+              >
+                <Star className={`${compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} ${starred ? 'fill-current' : ''}`} />
+              </button>
+            )}
+            {onZoom && (
+              <button
+                type="button"
+                tabIndex={flipped ? -1 : 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onZoom();
+                }}
+                title="Enlarge photo"
+                aria-label="Enlarge photo"
+                className={`flex shrink-0 items-center justify-center rounded-sm bg-black/70 text-white transition hover:bg-tray hover:text-tray-ink ${
+                  compact ? 'h-5 w-5' : 'h-6 w-6'
+                }`}
+              >
+                <Maximize2 className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
+              </button>
+            )}
+          </div>
         )}
       </div>
       {!hideName && (
         <div
-          className={`flex items-center justify-between gap-1 border-t-2 border-tray bg-card-paper ${
-            compact ? 'px-1.5 py-1' : 'px-2 py-1.5'
-          }`}
+          className={`flex items-center justify-between gap-1 border-t-2 bg-card-paper ${
+            starred && !foundSecret ? 'border-amber-500' : 'border-tray'
+          } ${compact ? 'px-1.5 py-1' : 'px-2 py-1.5'}`}
         >
           <p
             className={`min-w-0 flex-1 truncate text-left font-bold text-ink ${
@@ -83,23 +120,45 @@ export default function FlipCard({
           >
             {label}
           </p>
-          {onZoom && (
-            <button
-              type="button"
-              tabIndex={flipped ? -1 : 0}
-              onClick={(e) => {
-                e.stopPropagation();
-                onZoom();
-              }}
-              title={`Enlarge ${label}`}
-              aria-label={`Enlarge ${label}`}
-              className={`flex shrink-0 items-center justify-center rounded-sm border border-border-warm bg-tabletop text-ink-muted transition hover:border-tray hover:bg-tray hover:text-tray-ink ${
-                compact ? 'h-5 w-5' : 'h-6 w-6'
-              }`}
-            >
-              <Maximize2 className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {onToggleStar && !foundSecret && (
+              <button
+                type="button"
+                tabIndex={flipped ? -1 : 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleStar();
+                }}
+                title={starred ? `Unstar ${label}` : `Star ${label} as suspect`}
+                aria-label={starred ? `Unstar ${label}` : `Star ${label} as suspect`}
+                aria-pressed={starred}
+                className={`flex shrink-0 items-center justify-center rounded-sm border transition ${
+                  starred
+                    ? 'border-amber-500 bg-amber-500 text-white'
+                    : 'border-border-warm bg-tabletop text-ink-muted hover:border-amber-500 hover:text-amber-500'
+                } ${compact ? 'h-5 w-5' : 'h-6 w-6'}`}
+              >
+                <Star className={`${compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} ${starred ? 'fill-current' : ''}`} />
+              </button>
+            )}
+            {onZoom && (
+              <button
+                type="button"
+                tabIndex={flipped ? -1 : 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onZoom();
+                }}
+                title={`Enlarge ${label}`}
+                aria-label={`Enlarge ${label}`}
+                className={`flex shrink-0 items-center justify-center rounded-sm border border-border-warm bg-tabletop text-ink-muted transition hover:border-tray hover:bg-tray hover:text-tray-ink ${
+                  compact ? 'h-5 w-5' : 'h-6 w-6'
+                }`}
+              >
+                <Maximize2 className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </>
@@ -131,6 +190,12 @@ export default function FlipCard({
           aria-pressed={flipped}
           aria-label={flipped ? `Flip ${label} up` : `Flip ${label} down`}
           onClick={() => !disabled && onClick()}
+          onContextMenu={(e) => {
+            if (!disabled && !flipped && !foundSecret && onToggleStar) {
+              e.preventDefault();
+              onToggleStar();
+            }
+          }}
           onKeyDown={(e) => {
             if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
               e.preventDefault();
@@ -146,9 +211,11 @@ export default function FlipCard({
           >
             {/* Front Face */}
             <div
-              className={`wg-face-front absolute inset-0 flex flex-col overflow-hidden rounded-sm border-2 border-tray bg-card-paper shadow-sm ${
-                flipped ? 'pointer-events-none' : ''
-              }`}
+              className={`wg-face-front absolute inset-0 flex flex-col overflow-hidden rounded-sm border-2 bg-card-paper shadow-sm ${
+                starred && !foundSecret
+                  ? 'border-amber-500 ring-2 ring-amber-400/60'
+                  : 'border-tray'
+              } ${flipped ? 'pointer-events-none' : ''}`}
             >
               {frontContent}
             </div>
@@ -176,6 +243,12 @@ export default function FlipCard({
         aria-pressed={flipped}
         aria-label={flipped ? `Flip ${label} up` : `Flip ${label} down`}
         onClick={() => !disabled && onClick()}
+        onContextMenu={(e) => {
+          if (!disabled && !flipped && !foundSecret && onToggleStar) {
+            e.preventDefault();
+            onToggleStar();
+          }
+        }}
         onKeyDown={(e) => {
           if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
@@ -185,7 +258,11 @@ export default function FlipCard({
         className="relative h-full w-full cursor-pointer overflow-hidden rounded-sm text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-tray"
       >
         <div
-          className={`absolute inset-0 flex flex-col overflow-hidden rounded-sm border-2 border-tray bg-card-paper shadow-sm transition-all duration-150 ${
+          className={`absolute inset-0 flex flex-col overflow-hidden rounded-sm border-2 bg-card-paper shadow-sm transition-all duration-150 ${
+            starred && !foundSecret
+              ? 'border-amber-500 ring-2 ring-amber-400/60'
+              : 'border-tray'
+          } ${
             flipped ? 'pointer-events-none scale-95 opacity-0' : 'scale-100 opacity-100 group-hover:-translate-y-0.5'
           }`}
         >
