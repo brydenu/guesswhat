@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.2] - 2026-12-18
+
+### Polish
+- **Secret Card Styling (`LiveMatchView`):** Removed the foil shimmer (`wg-foil-sheen`) from desktop secret cards and replaced hardcoded `border-black` lines with theme-adaptive neutral `border-ink` tokens on both desktop and mobile secret cards so frames stay crisp across Light, Dark, High Contrast, and Card Club themes.
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixes

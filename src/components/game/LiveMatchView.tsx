@@ -1458,9 +1458,9 @@ export default function LiveMatchView({
   );
 
   const desktopSecretCard = (
-    <div className="wg-card overflow-hidden border-2 border-black">
+    <div className="wg-card overflow-hidden border-2 border-ink/75">
       {/* Header across the top */}
-      <div className="flex items-center justify-center border-b border-black bg-tabletop/60 px-4 py-2.5">
+      <div className="flex items-center justify-center border-b border-ink/25 bg-tabletop/60 px-4 py-2.5">
         <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-ink">
           {isDoubleSecret ? 'Your Secret Cards' : 'Your Secret Card'}
         </span>
@@ -1474,7 +1474,7 @@ export default function LiveMatchView({
                 {mySecretCardsList.map((secretCard) => (
                   <div
                     key={secretCard.id}
-                    className="overflow-hidden rounded-sm border-2 border-black bg-card-paper shadow-sm"
+                    className="overflow-hidden rounded-sm border-2 border-ink/75 bg-card-paper shadow-sm"
                   >
                     {hideSecret ? (
                       <div className="flex aspect-square w-full flex-col items-center justify-center bg-tabletop px-2 text-center">
@@ -1486,7 +1486,7 @@ export default function LiveMatchView({
                         onClick={() => setZoomCard(secretCard)}
                         title="Click image to enlarge"
                         aria-label="Enlarge secret card"
-                        className="wg-foil-sheen group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
+                        className="group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
                       >
                         <CardPhoto
                           src={urls[secretCard.storage_path_snapshot]}
@@ -1497,7 +1497,7 @@ export default function LiveMatchView({
                       </button>
                     )}
                     {!hideNamesNow && (
-                      <div className="border-t-2 border-black bg-card-paper px-1.5 py-1.5 text-center">
+                      <div className="border-t-2 border-ink/75 bg-card-paper px-1.5 py-1.5 text-center">
                         <p className="truncate font-display text-xs font-bold leading-tight text-ink">
                           {hideSecret ? 'Hidden' : secretCard.label_snapshot}
                         </p>
@@ -1507,8 +1507,8 @@ export default function LiveMatchView({
                 ))}
               </div>
             ) : (
-              /* Framed Single Secret Card — 90% wide, neutral black lines, photo + title bar underneath */
-              <div className="w-[90%] overflow-hidden rounded-sm border-2 border-black bg-card-paper shadow-sm">
+              /* Framed Single Secret Card — 90% wide, theme-adaptive neutral frame, photo + title bar underneath */
+              <div className="w-[90%] overflow-hidden rounded-sm border-2 border-ink/75 bg-card-paper shadow-sm">
                 {hideSecret ? (
                   <div className="flex aspect-square w-full flex-col items-center justify-center bg-tabletop px-4 text-center">
                     <EyeOff className="h-6 w-6 text-ink-muted" />
@@ -1524,7 +1524,7 @@ export default function LiveMatchView({
                         ? 'Enlarge secret card'
                         : `Enlarge ${mySecretCardsList[0].label_snapshot}`
                     }
-                    className="wg-foil-sheen group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
+                    className="group relative block aspect-square w-full overflow-hidden bg-tabletop focus:outline-none"
                   >
                     <CardPhoto
                       src={urls[mySecretCardsList[0].storage_path_snapshot]}
@@ -1537,7 +1537,7 @@ export default function LiveMatchView({
                 )}
 
                 {!hideNamesNow && (
-                  <div className="border-t-2 border-black bg-card-paper px-3 py-2 text-center">
+                  <div className="border-t-2 border-ink/75 bg-card-paper px-3 py-2 text-center">
                     <p
                       className="truncate font-display text-base font-bold leading-tight text-ink"
                       title={hideSecret ? 'Hidden' : mySecretCardsList[0].label_snapshot}
@@ -2102,7 +2102,7 @@ export default function LiveMatchView({
                   mobileSecretMinimized ? 'Show your secret card' : 'Minimize your secret card'
                 }
                 title={mobileSecretMinimized ? 'Show secret card' : 'Hide to side'}
-                className={`flex w-5 shrink-0 items-center justify-center rounded-l-sm border-y border-l border-black/80 bg-card-paper text-ink shadow-md transition-colors active:bg-tabletop ${
+                className={`flex w-5 shrink-0 items-center justify-center rounded-l-sm border-y border-l border-ink/60 bg-card-paper text-ink shadow-md transition-colors active:bg-tabletop ${
                   mySecretCardsList.length > 1 ? 'h-20' : 'h-24'
                 }`}
               >
@@ -2114,7 +2114,7 @@ export default function LiveMatchView({
               </button>
 
               {mySecretCardsList.length > 1 ? (
-                <div className="flex overflow-hidden rounded-r-sm border border-black/80 bg-tabletop shadow-lg">
+                <div className="flex overflow-hidden rounded-r-sm border border-ink/60 bg-tabletop shadow-lg">
                   {mySecretCardsList.map((secretCard, idx) => (
                     <button
                       key={secretCard.id}
@@ -2123,7 +2123,7 @@ export default function LiveMatchView({
                       onClick={() => setZoomCard(secretCard)}
                       aria-label={`Enlarge secret card ${idx + 1}`}
                       className={`h-20 w-20 shrink-0 overflow-hidden bg-tabletop ${
-                        idx > 0 ? 'border-l border-black/80' : ''
+                        idx > 0 ? 'border-l border-ink/60' : ''
                       }`}
                     >
                       <CardPhoto
@@ -2141,7 +2141,7 @@ export default function LiveMatchView({
                   tabIndex={mobileSecretMinimized ? -1 : 0}
                   onClick={() => setZoomCard(mySecretCardsList[0])}
                   aria-label="Enlarge your secret card"
-                  className="h-24 w-24 shrink-0 overflow-hidden rounded-r-sm border border-black/80 bg-tabletop shadow-lg"
+                  className="h-24 w-24 shrink-0 overflow-hidden rounded-r-sm border border-ink/60 bg-tabletop shadow-lg"
                 >
                   <CardPhoto
                     src={urls[mySecretCardsList[0].storage_path_snapshot]}
