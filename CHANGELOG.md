@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.8] - 2026-12-18
+
+### Polish
+- **Red & Blue Split-Box Favicon (`public/favicon.svg` & `index.html`):** Added a crisp geometric SVG favicon matching the split Blue (`#1D4ED8`) and Red (`#DC2626`) square mark from the navbar.
+
 ## [0.5.7] - 2026-12-18
 
 ### Polish
