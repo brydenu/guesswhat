@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.5] - 2026-12-18
+
+### Polish
+- **Centered Settings Modal (`CustomizePopover`):** Converted the settings dropdown into a centered, backdrop-dimmed modal rendered via React Portal (`createPortal`) across both desktop and mobile (in-game and out-of-game), with animated open/close transitions, Escape dismissal, and a Done footer button.
+
 ## [0.5.4] - 2026-12-18
 
 ### Polish
