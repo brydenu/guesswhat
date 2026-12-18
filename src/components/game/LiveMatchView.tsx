@@ -916,9 +916,15 @@ export default function LiveMatchView({
     closeZoomOnSubmit: boolean;
   }) => (
     <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2 rounded-sm border-l-4 border-cobalt bg-cobalt-soft/50 px-3 py-2">
+      <div
+        className="flex items-start justify-between gap-2 rounded-sm border-l-4 px-3 py-2"
+        style={{
+          borderLeftColor: opponentBoardColor,
+          backgroundColor: `color-mix(in srgb, ${opponentBoardColor} 14%, transparent)`,
+        }}
+      >
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-cobalt-dark">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
             {opponentName} asked
           </p>
           <p className="mt-0.5 text-xs font-bold text-ink sm:text-sm">
@@ -1000,7 +1006,13 @@ export default function LiveMatchView({
     const isNo = ansLower === 'no';
 
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-l-4 border-cobalt bg-cobalt-soft/40 px-3 py-2">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-l-4 px-3 py-2"
+        style={{
+          borderLeftColor: trayColor,
+          backgroundColor: `color-mix(in srgb, ${trayColor} 14%, transparent)`,
+        }}
+      >
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
             Your question
@@ -1042,9 +1054,15 @@ export default function LiveMatchView({
     if (isStructured && isMyTurn && match.turn_phase === 'answer') {
       const pendingQuestion = latestQuestionText || lastAskedQuestion;
       return (
-        <div className="wg-turn-sweep rounded-sm border-l-4 border-cobalt bg-cobalt-soft/45 px-3 py-2">
+        <div
+          className="wg-turn-sweep rounded-sm border-l-4 px-3 py-2"
+          style={{
+            borderLeftColor: trayColor,
+            backgroundColor: `color-mix(in srgb, ${trayColor} 14%, transparent)`,
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cobalt-dark">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
               You asked
             </span>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
@@ -1216,9 +1234,15 @@ export default function LiveMatchView({
       }
       const pendingQuestion = latestQuestionText || lastAskedQuestion;
       return (
-        <div className="wg-turn-sweep rounded-sm border-l-4 border-cobalt bg-cobalt-soft/45 px-3 py-2.5">
+        <div
+          className="wg-turn-sweep rounded-sm border-l-4 px-3 py-2.5"
+          style={{
+            borderLeftColor: trayColor,
+            backgroundColor: `color-mix(in srgb, ${trayColor} 14%, transparent)`,
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cobalt-dark">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
               You asked
             </span>
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-ink-muted">
@@ -1465,6 +1489,8 @@ export default function LiveMatchView({
                 currentUserId={currentUserId}
                 myName={myName}
                 opponentName={opponentName}
+                myColorHex={trayColor}
+                opponentColorHex={opponentBoardColor}
                 hideCardNames={hideNamesNow}
               />
             ))
@@ -2190,11 +2216,8 @@ export default function LiveMatchView({
           {floatingReactions.map((rx) => (
             <div
               key={rx.uid}
-              className={`wg-reaction-float inline-flex items-center gap-2 rounded-sm border-2 px-3 py-1.5 text-xs font-extrabold shadow-md ${
-                rx.isMine
-                  ? 'border-coral bg-card-paper text-coral-dark'
-                  : 'border-cobalt bg-card-paper text-cobalt-dark'
-              }`}
+              style={{ borderColor: rx.isMine ? trayColor : opponentBoardColor }}
+              className="wg-reaction-float inline-flex items-center gap-2 rounded-sm border-2 bg-card-paper px-3 py-1.5 text-xs font-extrabold shadow-md"
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                 {rx.senderName}
@@ -2273,24 +2296,31 @@ function EventBubble({
   currentUserId,
   myName,
   opponentName,
+  myColorHex,
+  opponentColorHex,
   hideCardNames = false,
 }: {
   event: MatchEventRow;
   currentUserId: string;
   myName: string;
   opponentName: string;
+  myColorHex: string;
+  opponentColorHex: string;
   hideCardNames?: boolean;
 }) {
   const isMe = event.actor_id === currentUserId;
   const actor = isMe ? myName : opponentName;
+  const actorColor = isMe ? myColorHex : opponentColorHex;
   const payload = (event.payload ?? {}) as Record<string, unknown>;
 
   if (event.event_type === 'question') {
     return (
       <div
-        className={`rounded-sm px-3 py-2 text-xs ${
-          isMe ? 'bg-coral-soft text-ink' : 'bg-cobalt-soft text-ink'
-        }`}
+        className="rounded-sm border-l-[3px] px-3 py-2 text-xs text-ink"
+        style={{
+          borderLeftColor: actorColor,
+          backgroundColor: `color-mix(in srgb, ${actorColor} 16%, transparent)`,
+        }}
       >
         <span className="font-bold">{actor} asked:</span> {String(payload.text ?? '')}
       </div>

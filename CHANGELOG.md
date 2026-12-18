@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.10] - 2026-12-18
+
+### Polish
+- **Personal-Color Q&A & Reactions (`LiveMatchView`):** Updated Q&A history question bubbles, incoming/pending question strips, Q&A reference bars, and floating reaction chips to dynamically tint and accent using each player's chosen personal board color instead of hardcoded red/blue.
+
 ## [0.5.9] - 2026-12-18
 
 ### Polish
