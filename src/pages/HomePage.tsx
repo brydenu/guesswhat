@@ -156,7 +156,7 @@ export default function HomePage() {
               Host a Match
             </Link>
 
-            <form onSubmit={(e) => void handleJoin(e)} className="flex max-w-xs flex-1 gap-2">
+            <form onSubmit={(e) => void handleJoin(e)} className="flex w-full gap-2 sm:max-w-xs sm:flex-1">
               <input
                 type="text"
                 maxLength={6}
@@ -167,7 +167,7 @@ export default function HomePage() {
                 }}
                 placeholder="ROOM CODE"
                 aria-label="Room code"
-                className="w-full rounded-xl border border-border-warm bg-card-paper px-3.5 py-3 font-mono text-sm font-bold tracking-widest text-ink uppercase outline-none transition focus:border-cobalt"
+                className="min-w-0 flex-1 rounded-xl border border-border-warm bg-card-paper px-3.5 py-3 font-mono text-sm font-bold tracking-widest text-ink uppercase outline-none transition focus:border-cobalt"
               />
               <button
                 type="submit"

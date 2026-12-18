@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.9] - 2026-12-18
+
+### Polish
+- **Mobile Room Code Alignment (`HomePage`):** Removed the `max-w-xs` width cap on mobile for the Room Code input + Join form so both edges line up flush with the full-width `Host a Match` button above it.
+
 ## [0.5.8] - 2026-12-18
 
 ### Polish
