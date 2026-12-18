@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.4] - 2026-12-18
+
+### Polish
+- **Settings Cog Trigger (`CustomizePopover`):** Replaced the plain color-square button with a crisp `Settings` cog icon so the customization/settings menu is immediately recognizable in both the compact in-game header and the main navbar.
+
 ## [0.5.3] - 2026-12-18
 
 ### Polish

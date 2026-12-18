@@ -6,6 +6,7 @@ import {
   Palette,
   Pipette,
   Plus,
+  Settings,
   Sparkles,
   Volume2,
   VolumeX,
@@ -126,16 +127,16 @@ export default function CustomizePopover({ compact = false }: CustomizePopoverPr
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title="Customize theme, personal color & board layout"
+        title="Settings — theme, personal color & board layout"
+        aria-label="Settings"
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 rounded-sm border border-border-warm bg-tabletop text-ink transition hover:bg-tabletop-deep ${
-          compact ? 'p-2' : 'px-3 py-2 text-xs font-bold'
+        className={`inline-flex items-center gap-1.5 rounded-sm border border-border-warm transition ${
+          compact
+            ? 'bg-card-paper p-2 text-ink-muted hover:bg-tabletop hover:text-ink'
+            : 'bg-tabletop px-3 py-2 text-xs font-bold text-ink hover:bg-tabletop-deep'
         }`}
       >
-        <span
-          className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-black/20"
-          style={{ backgroundColor: trayColor }}
-        />
+        <Settings className="h-4 w-4 shrink-0" />
         {!compact && <span className="hidden md:inline">Style</span>}
       </button>
 
