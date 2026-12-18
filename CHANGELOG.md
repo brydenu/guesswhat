@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.1] - 2026-12-18
+
+### Fixes
+- **Q&A Tab Question Counter (`LiveMatchView`):** Updated the `Q&A` tab badge in Structured mode to count only `question` events instead of system events like joining the room, starting the match, answers, or turn ends.
+
 ## [0.5.0] - 2026-12-18
 
 ### Phase E — Deck & Library QOL

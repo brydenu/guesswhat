@@ -1353,6 +1353,7 @@ export default function LiveMatchView({
   };
 
   const qaEvents = events.filter((e) => e.event_type !== 'chat');
+  const questionCount = events.filter((e) => e.event_type === 'question').length;
   const chatEvents = events.filter((e) => e.event_type === 'chat');
 
   const renderHistoryCard = (variant: 'desktop' | 'mobile') => {
@@ -1371,7 +1372,7 @@ export default function LiveMatchView({
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
-              {isStructured ? 'Q&A' : 'Log'} ({qaEvents.length})
+              {isStructured ? `Q&A (${questionCount})` : `Log (${qaEvents.length})`}
             </button>
             <button
               type="button"
