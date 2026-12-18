@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import {
   AlertCircle,
   ArrowLeft,
@@ -16,9 +17,12 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { getAvatarPublicUrl, useAuth } from '../contexts/AuthContext';
+import AppShell from '../components/AppShell';
 import LiveMatchView from '../components/game/LiveMatchView';
+import { getAvatarPublicUrl, useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { useSignedImageUrls } from '../hooks/useSignedImageUrls';
+import { getBorderShadeHex, isValidHexColor, resolveOpponentBoardColor } from '../lib/color';
 import { supabase } from '../lib/supabase';
 import type { Tables } from '../types/database';
 
@@ -30,12 +34,14 @@ interface SeatProfile {
   username: string | null;
   display_name: string | null;
   avatar_path: string | null;
+  board_color: string | null;
 }
 
 export default function RoomPage() {
   const { code } = useParams<{ code: string }>();
   const roomCode = (code ?? '').trim().toUpperCase();
   const { user } = useAuth();
+  const { trayColor } = useTheme();
   const navigate = useNavigate();
 
   const [match, setMatch] = useState<MatchRow | null>(null);
@@ -44,6 +50,11 @@ export default function RoomPage() {
   const [guestProfile, setGuestProfile] = useState<SeatProfile | null>(null);
   const [friends, setFriends] = useState<SeatProfile[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  const [liveBoardColors, setLiveBoardColors] = useState<Record<string, string>>({});
+
+  const roomChannelRef = useRef<RealtimeChannel | null>(null);
+  const trayColorRef = useRef(trayColor);
+  trayColorRef.current = trayColor;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +70,7 @@ export default function RoomPage() {
     const ids = guestId ? [hostId, guestId] : [hostId];
     const { data } = await supabase
       .from('profiles')
-      .select('id, username, display_name, avatar_path')
+      .select('id, username, display_name, avatar_path, board_color')
       .in('id', ids);
 
     if (data) {
@@ -105,8 +116,8 @@ export default function RoomPage() {
           `
           requester_id,
           addressee_id,
-          requester:profiles!friendships_requester_id_fkey ( id, username, display_name, avatar_path ),
-          addressee:profiles!friendships_addressee_id_fkey ( id, username, display_name, avatar_path )
+          requester:profiles!friendships_requester_id_fkey ( id, username, display_name, avatar_path, board_color ),
+          addressee:profiles!friendships_addressee_id_fkey ( id, username, display_name, avatar_path, board_color )
         `
         )
         .eq('status', 'accepted');
@@ -163,19 +174,49 @@ export default function RoomPage() {
         }
       )
       .on('presence', { event: 'sync' }, () => {
-        const state = channel.presenceState();
+        const state = channel.presenceState<{ user_id?: string; board_color?: string }>();
         setOnlineUserIds(new Set(Object.keys(state)));
+        const nextColors: Record<string, string> = {};
+        for (const [uid, metas] of Object.entries(state)) {
+          const latest = metas[metas.length - 1];
+          if (latest && isValidHexColor(latest.board_color)) {
+            nextColors[uid] = latest.board_color.trim().toLowerCase();
+          }
+        }
+        setLiveBoardColors(nextColors);
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await channel.track({ user_id: user.id, online_at: new Date().toISOString() });
+          roomChannelRef.current = channel;
+          await channel.track({
+            user_id: user.id,
+            board_color: trayColorRef.current,
+            online_at: new Date().toISOString(),
+          });
         }
       });
 
     return () => {
+      if (roomChannelRef.current === channel) {
+        roomChannelRef.current = null;
+      }
       void supabase.removeChannel(channel);
     };
   }, [match?.id, user, loadProfiles]);
+
+  // Live-sync personal color changes to opponent in the active room
+  useEffect(() => {
+    const channel = roomChannelRef.current;
+    if (!channel || !user) return;
+    const timer = window.setTimeout(() => {
+      void channel.track({
+        user_id: user.id,
+        board_color: trayColor,
+        online_at: new Date().toISOString(),
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [trayColor, user]);
 
   const storagePaths = useMemo(() => cards.map((c) => c.storage_path_snapshot), [cards]);
   const { urls } = useSignedImageUrls(storagePaths);
@@ -194,7 +235,9 @@ export default function RoomPage() {
   };
 
   const handleUpdateRule = async (
-    patch: Partial<Pick<MatchRow, 'game_mode' | 'secret_selection' | 'wrong_guess_rule'>>
+    patch: Partial<
+      Pick<MatchRow, 'game_mode' | 'secret_selection' | 'wrong_guess_rule' | 'allow_free_text_answers'>
+    >
   ) => {
     if (!match || !isHost || match.status !== 'lobby') return;
     setUpdatingRule(true);
@@ -262,45 +305,69 @@ export default function RoomPage() {
     }
   };
 
+  const effectiveHostProfile = useMemo<SeatProfile | null>(() => {
+    if (!hostProfile) return null;
+    const liveColor =
+      user?.id === hostProfile.id
+        ? trayColor
+        : liveBoardColors[hostProfile.id] ?? hostProfile.board_color;
+    return { ...hostProfile, board_color: liveColor };
+  }, [hostProfile, liveBoardColors, trayColor, user?.id]);
+
+  const effectiveGuestProfile = useMemo<SeatProfile | null>(() => {
+    if (!guestProfile) return null;
+    const liveColor =
+      user?.id === guestProfile.id
+        ? trayColor
+        : liveBoardColors[guestProfile.id] ?? guestProfile.board_color;
+    return { ...guestProfile, board_color: liveColor };
+  }, [guestProfile, liveBoardColors, trayColor, user?.id]);
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-coral" />
-      </div>
+      <AppShell>
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-6 w-6 animate-spin text-coral" />
+        </div>
+      </AppShell>
     );
   }
 
   if (error || !match) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border-2 border-border-warm bg-card-paper p-8 text-center shadow-[var(--shadow-card)]">
-        <AlertCircle className="mx-auto h-10 w-10 text-coral" />
-        <h1 className="mt-3 text-xl font-bold text-ink">Couldn&apos;t open room</h1>
-        <p className="mt-1 text-sm text-ink-muted">{error}</p>
-        <Link
-          to="/play"
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-xs font-bold text-white shadow-[var(--shadow-button-coral)]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Play
-        </Link>
-      </div>
+      <AppShell>
+        <div className="wg-surface mx-auto max-w-lg p-8 text-center">
+          <AlertCircle className="mx-auto h-10 w-10 text-coral" />
+          <h1 className="mt-3 text-xl font-bold text-ink">Couldn&apos;t open room</h1>
+          <p className="mt-1 text-sm text-ink-muted">{error}</p>
+          <Link
+            to="/play"
+            className="wg-btn-primary mt-5 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Play
+          </Link>
+        </div>
+      </AppShell>
     );
   }
 
-  // Live gameplay (picking / playing / finished)
+  // Immersive full-screen gameplay (picking / playing / finished)
   if (match.status !== 'lobby' && user) {
     return (
-      <LiveMatchView
-        key={match.id}
-        match={match}
-        cards={cards}
-        urls={urls}
-        currentUserId={user.id}
-        hostProfile={hostProfile}
-        guestProfile={guestProfile}
-        onlineUserIds={onlineUserIds}
-        onMatchUpdated={(updated) => setMatch(updated)}
-      />
+      <AppShell immersive>
+        <LiveMatchView
+          key={match.id}
+          match={match}
+          cards={cards}
+          urls={urls}
+          currentUserId={user.id}
+          hostProfile={effectiveHostProfile}
+          guestProfile={effectiveGuestProfile}
+          onlineUserIds={onlineUserIds}
+          onMatchUpdated={(updated) => setMatch(updated)}
+        />
+      </AppShell>
     );
   }
 
@@ -308,6 +375,7 @@ export default function RoomPage() {
   const guestOnline = match.guest_id ? onlineUserIds.has(match.guest_id) : false;
 
   return (
+    <AppShell>
     <div className="space-y-6">
       {/* Room Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
@@ -399,14 +467,26 @@ export default function RoomPage() {
         <SeatCard
           roleLabel="Player 1 · Host"
           accent="coral"
-          profile={hostProfile}
+          boardColor={
+            match.host_id === user?.id
+              ? trayColor
+              : resolveOpponentBoardColor(effectiveHostProfile?.board_color, trayColor, false)
+          }
+          profile={effectiveHostProfile}
           online={hostOnline}
           isYou={match.host_id === user?.id}
         />
         <SeatCard
           roleLabel="Player 2 · Challenger"
           accent="cobalt"
-          profile={guestProfile}
+          boardColor={
+            match.guest_id === user?.id
+              ? trayColor
+              : effectiveGuestProfile
+                ? resolveOpponentBoardColor(effectiveGuestProfile.board_color, trayColor, true)
+                : null
+          }
+          profile={effectiveGuestProfile}
           online={guestOnline}
           isYou={match.guest_id === user?.id}
           emptyMessage="Share the room code, link, or invite a friend below."
@@ -455,6 +535,23 @@ export default function RoomPage() {
               onChange={(value) => void handleUpdateRule({ wrong_guess_rule: value })}
             />
           </div>
+
+          {match.game_mode === 'structured' && (
+            <div className="mt-3 border-t border-border-warm pt-3">
+              <LobbyRuleToggle
+                label="Answer Format (also changeable mid-game)"
+                value={match.allow_free_text_answers ? 'free_text' : 'yes_no'}
+                disabled={!isHost || updatingRule}
+                options={[
+                  { value: 'yes_no', label: 'Yes / No Only' },
+                  { value: 'free_text', label: 'Yes / No + Free Text' },
+                ]}
+                onChange={(value) =>
+                  void handleUpdateRule({ allow_free_text_answers: value === 'free_text' })
+                }
+              />
+            </div>
+          )}
         </section>
 
         {/* Invite Friends (Host) */}
@@ -561,12 +658,14 @@ export default function RoomPage() {
         </div>
       </section>
     </div>
+    </AppShell>
   );
 }
 
 function SeatCard({
   roleLabel,
   accent,
+  boardColor,
   profile,
   online,
   isYou,
@@ -574,6 +673,7 @@ function SeatCard({
 }: {
   roleLabel: string;
   accent: 'coral' | 'cobalt';
+  boardColor: string | null;
   profile: SeatProfile | null;
   online: boolean;
   isYou: boolean;
@@ -586,10 +686,17 @@ function SeatCard({
 
   return (
     <div
-      className={`rounded-3xl border-2 ${borderClass} bg-card-paper p-5 shadow-[var(--shadow-card)]`}
+      className={`rounded-3xl border-2 ${boardColor ? '' : borderClass} bg-card-paper p-5 shadow-[var(--shadow-card)]`}
+      style={boardColor ? { borderColor: boardColor } : undefined}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}>
+          {boardColor && (
+            <span
+              className="h-2.5 w-2.5 rounded-[2px] border"
+              style={{ backgroundColor: boardColor, borderColor: getBorderShadeHex(boardColor) }}
+            />
+          )}
           {roleLabel} {isYou ? '(You)' : ''}
         </span>
         {profile && (

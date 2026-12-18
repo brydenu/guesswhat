@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, Trash2, Upload, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import {
   deriveLabelFromFilename,
   parseTagsInput,
@@ -28,6 +29,7 @@ interface ImageUploadModalProps {
 
 export default function ImageUploadModal({ open, onClose, onUploaded }: ImageUploadModalProps) {
   const { user } = useAuth();
+  const { mounted, state } = useAnimatedPresence(open, 160);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [items, setItems] = useState<StagedItem[]>([]);
@@ -50,7 +52,7 @@ export default function ImageUploadModal({ open, onClose, onUploaded }: ImageUpl
     }
   }, [open]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const addFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -185,8 +187,16 @@ export default function ImageUploadModal({ open, onClose, onUploaded }: ImageUpl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-3xl border-2 border-border-warm bg-card-paper shadow-xl">
+    <div
+      data-state={state}
+      onClick={() => !uploading && onClose()}
+      className="wg-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+    >
+      <div
+        data-state={state}
+        onClick={(e) => e.stopPropagation()}
+        className="wg-surface wg-modal flex max-h-[90vh] w-full max-w-3xl flex-col shadow-xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border-warm px-6 py-4">
           <div>

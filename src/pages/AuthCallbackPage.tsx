@@ -82,7 +82,7 @@ export default function AuthCallbackPage() {
           <div className="space-y-3 py-4">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-coral" />
             <h1 className="text-lg font-bold text-ink">Finishing sign-in...</h1>
-            <p className="text-xs text-ink-muted">Setting up your GuessWhat session.</p>
+            <p className="text-xs text-ink-muted">Setting up your WhoGuesser session.</p>
           </div>
         )}
       </div>

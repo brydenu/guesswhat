@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AtSign,
   CheckCircle2,
-  LayoutGrid,
   Loader2,
   LogOut,
   User as UserIcon,
@@ -139,8 +138,9 @@ export default function OnboardingPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cobalt text-white shadow-[var(--shadow-button-cobalt)]">
-            <LayoutGrid className="h-6 w-6" />
+          <div className="mx-auto grid h-11 w-11 grid-cols-2 overflow-hidden rounded-sm border border-border-warm">
+            <span className="bg-cobalt" />
+            <span className="bg-coral" />
           </div>
           <h1 className="mt-3 text-2xl font-bold text-ink">Choose your @username</h1>
           <p className="mt-1 text-sm text-ink-muted">
@@ -148,7 +148,7 @@ export default function OnboardingPage() {
           </p>
         </div>
 
-        <div className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)] sm:p-8">
+        <div className="wg-surface p-6 sm:p-8">
           {error && (
             <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-coral/30 bg-coral-soft px-3.5 py-3 text-xs font-semibold text-coral-dark">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -225,7 +225,7 @@ export default function OnboardingPage() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-coral px-4 py-3 text-sm font-bold text-white shadow-[var(--shadow-button-coral)] transition hover:bg-coral-dark active:translate-y-0.5 disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save & Enter Tabletop
+              Save &amp; Enter WhoGuesser
             </button>
           </form>
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, Lock } from 'lucide-react';
+import { useTheme } from '../../contexts/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import type { Tables } from '../../types/database';
 
@@ -22,6 +23,7 @@ export default function SecretPickView({
   opponentName,
   onPicked,
 }: SecretPickViewProps) {
+  const { cardsPerRow } = useTheme();
   const [selectedId, setSelectedId] = useState<number | null>(mySecretCardId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +96,20 @@ export default function SecretPickView({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div
+        style={
+          cardsPerRow !== 'auto'
+            ? { gridTemplateColumns: `repeat(${cardsPerRow}, minmax(0, 1fr))` }
+            : undefined
+        }
+        className={`grid ${
+          cardsPerRow === 'auto'
+            ? 'grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
+            : cardsPerRow >= 6
+              ? 'gap-1.5 sm:gap-2'
+              : 'gap-2.5 sm:gap-3'
+        }`}
+      >
         {cards.map((card) => {
           const isChosen = (mySecretCardId ?? selectedId) === card.id;
           const url = urls[card.storage_path_snapshot];

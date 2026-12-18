@@ -1,323 +1,322 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Database,
-  Image,
-  Layers,
-  Play,
-  Radio,
-  RefreshCw,
-  ShieldCheck,
-  User as UserIcon,
-  Users,
-  XCircle,
-} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, DoorOpen, Gamepad2, Layers, Loader2, Play, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
-type CheckState = 'checking' | 'ok' | 'error';
-
-interface HealthStatus {
-  database: { state: CheckState; detail: string };
-  auth: { state: CheckState; detail: string };
-  realtime: { state: CheckState; detail: string };
+interface OpenMatch {
+  id: number;
+  room_code: string;
+  status: string;
+  card_count: number;
 }
 
-const INITIAL_STATUS: HealthStatus = {
-  database: { state: 'checking', detail: 'Pinging Postgres RPC...' },
-  auth: { state: 'checking', detail: 'Checking Auth session endpoint...' },
-  realtime: { state: 'checking', detail: 'Connecting WebSocket channel...' },
-};
+interface RecentBoard {
+  id: number;
+  title: string;
+  visibility: string;
+  card_count: number;
+}
+
+interface TableCounts {
+  images: number;
+  boards: number;
+  friends: number;
+}
 
 export default function HomePage() {
   const { user, profile } = useAuth();
-  const [status, setStatus] = useState<HealthStatus>(INITIAL_STATUS);
-  const [running, setRunning] = useState(false);
+  const navigate = useNavigate();
 
-  const runChecks = useCallback(async () => {
-    setRunning(true);
-    setStatus(INITIAL_STATUS);
+  const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
-    const dbPromise = (async () => {
-      try {
-        const started = performance.now();
-        const { data, error } = await supabase.rpc('health_check');
-        const elapsed = Math.round(performance.now() - started);
-        if (error) {
-          return { state: 'error' as const, detail: error.message };
-        }
-        const payload = data as { status?: string; server_time?: string } | null;
-        return {
-          state: 'ok' as const,
-          detail: `Connected (${elapsed}ms) · ${payload?.server_time ? new Date(payload.server_time).toLocaleTimeString() : 'OK'}`,
-        };
-      } catch (err) {
-        return {
-          state: 'error' as const,
-          detail: err instanceof Error ? err.message : 'Database check failed',
-        };
-      }
-    })();
+  const [openMatches, setOpenMatches] = useState<OpenMatch[]>([]);
+  const [recentBoards, setRecentBoards] = useState<RecentBoard[]>([]);
+  const [counts, setCounts] = useState<TableCounts | null>(null);
 
-    const authPromise = (async () => {
-      try {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) {
-          return { state: 'error' as const, detail: error.message };
-        }
-        return {
-          state: 'ok' as const,
-          detail: data.session
-            ? `Signed in (${data.session.user.email})`
-            : 'Auth ready (no active session)',
-        };
-      } catch (err) {
-        return {
-          state: 'error' as const,
-          detail: err instanceof Error ? err.message : 'Auth check failed',
-        };
-      }
-    })();
-
-    const realtimePromise = new Promise<{ state: CheckState; detail: string }>((resolve) => {
-      const channel = supabase.channel(`health-ping-${Date.now()}`);
-      const timer = window.setTimeout(() => {
-        void supabase.removeChannel(channel);
-        resolve({ state: 'error', detail: 'Realtime subscription timed out' });
-      }, 6000);
-
-      channel.subscribe((channelStatus) => {
-        if (channelStatus === 'SUBSCRIBED') {
-          window.clearTimeout(timer);
-          void supabase.removeChannel(channel);
-          resolve({ state: 'ok', detail: 'WebSocket subscribed & ready' });
-        } else if (channelStatus === 'CHANNEL_ERROR' || channelStatus === 'TIMED_OUT') {
-          window.clearTimeout(timer);
-          void supabase.removeChannel(channel);
-          resolve({ state: 'error', detail: `Channel status: ${channelStatus}` });
-        }
-      });
-    });
-
-    const [database, auth, realtime] = await Promise.all([dbPromise, authPromise, realtimePromise]);
-    setStatus({ database, auth, realtime });
-    setRunning(false);
-  }, []);
+  const isSignedIn = Boolean(user && profile?.username);
 
   useEffect(() => {
-    void runChecks();
-  }, [runChecks]);
+    if (!user) {
+      setOpenMatches([]);
+      setRecentBoards([]);
+      setCounts(null);
+      return;
+    }
 
-  const allOk =
-    status.database.state === 'ok' &&
-    status.auth.state === 'ok' &&
-    status.realtime.state === 'ok';
+    let active = true;
+    async function loadDashboard() {
+      const [matchesRes, boardsRes, imgCountRes, boardCountRes, friendCountRes] = await Promise.all([
+        supabase
+          .from('matches')
+          .select('id, room_code, status, card_count')
+          .in('status', ['lobby', 'picking', 'playing'])
+          .order('created_at', { ascending: false })
+          .limit(4),
+        supabase
+          .from('boards')
+          .select('id, title, visibility, board_images ( image_id )')
+          .eq('owner_id', user!.id)
+          .order('updated_at', { ascending: false })
+          .limit(3),
+        supabase
+          .from('images')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', user!.id),
+        supabase
+          .from('boards')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', user!.id),
+        supabase
+          .from('friendships')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'accepted'),
+      ]);
 
-  return (
-    <div className="space-y-8">
-      {/* Hero + Backend Status */}
-      <div className="grid gap-6 md:grid-cols-5">
-        <section className="flex flex-col justify-between rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)] md:col-span-3 sm:p-8">
+      if (!active) return;
+
+      setOpenMatches(matchesRes.data ?? []);
+      setRecentBoards(
+        (boardsRes.data ?? []).map((b) => ({
+          id: b.id,
+          title: b.title,
+          visibility: b.visibility,
+          card_count: ((b.board_images ?? []) as unknown[]).length,
+        }))
+      );
+      setCounts({
+        images: imgCountRes.count ?? 0,
+        boards: boardCountRes.count ?? 0,
+        friends: friendCountRes.count ?? 0,
+      });
+    }
+
+    void loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const handleJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = joinCode.trim().toUpperCase();
+    if (clean.length !== 6) {
+      setJoinError('Enter a 6-character code.');
+      return;
+    }
+    setJoining(true);
+    setJoinError(null);
+    const { data, error } = await supabase.rpc('join_match_by_code', { p_room_code: clean });
+    if (error || !data) {
+      setJoinError(error?.message ?? 'Room not found.');
+      setJoining(false);
+      return;
+    }
+    navigate(`/room/${data.room_code}`);
+  };
+
+  if (!isSignedIn) {
+    return (
+      <div className="flex min-h-[calc(100vh-11rem)] flex-col items-center justify-center text-center">
+        <section className="mx-auto max-w-xl space-y-8">
           <div className="space-y-4">
-            {user && profile?.username ? (
-              <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-soft px-3 py-1 text-xs font-bold text-cobalt-dark">
-                  Welcome back, {profile.display_name || `@${profile.username}`}
-                </span>
-                <h1 className="text-3xl font-bold leading-tight text-ink sm:text-4xl">
-                  Ready for game night?
-                </h1>
-                <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
-                  Upload your own photos, assemble reusable boards, add friends by{' '}
-                  <span className="font-semibold text-ink">@username</span>, and jump into a live
-                  match.
-                </p>
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <Link
-                    to="/play"
-                    className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-button-coral)] transition hover:bg-coral-dark"
-                  >
-                    <Play className="h-4 w-4" />
-                    Play a Match
-                  </Link>
-                  <Link
-                    to="/profile"
-                    className="inline-flex items-center gap-2 rounded-xl border-2 border-border-warm bg-tabletop px-4 py-2.5 text-sm font-bold text-ink transition hover:bg-tabletop-deep"
-                  >
-                    <UserIcon className="h-4 w-4" />
-                    Edit Profile
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-soft px-3 py-1 text-xs font-bold text-coral-dark">
-                  100% Custom Photos · Live Multiplayer
-                </span>
-                <h1 className="text-3xl font-bold leading-tight text-ink sm:text-4xl">
-                  Build boards from your own photos. Flip cards live with friends.
-                </h1>
-                <p className="text-sm leading-relaxed text-ink-muted sm:text-base">
-                  Every deck in GuessWhat is uploaded by you and your friends — private by default,
-                  shared cleanly inside matches, and synced in real time across desktop and mobile.
-                </p>
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <Link
-                    to="/auth"
-                    className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-button-coral)] transition hover:bg-coral-dark"
-                  >
-                    Get Started
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-3 border-t border-border-warm pt-4">
-            <div className="rounded-xl bg-tabletop p-3">
-              <Image className="mb-1.5 h-5 w-5 text-coral" />
-              <p className="text-xs font-bold text-ink">Custom Photos</p>
-              <p className="text-[11px] text-ink-muted">Private library & decks</p>
-            </div>
-            <div className="rounded-xl bg-tabletop p-3">
-              <Users className="mb-1.5 h-5 w-5 text-cobalt" />
-              <p className="text-xs font-bold text-ink">Friends & Rooms</p>
-              <p className="text-[11px] text-ink-muted">Invites & 6-char codes</p>
-            </div>
-            <div className="rounded-xl bg-tabletop p-3">
-              <ShieldCheck className="mb-1.5 h-5 w-5 text-sage" />
-              <p className="text-xs font-bold text-ink">Anti-Cheat RLS</p>
-              <p className="text-[11px] text-ink-muted">Server-checked secrets</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Backend Health Card */}
-        <section className="flex flex-col justify-between rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)] md:col-span-2">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-ink">Supabase Status</h2>
-              <button
-                type="button"
-                onClick={() => void runChecks()}
-                disabled={running}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border-warm bg-tabletop px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-tabletop-deep disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${running ? 'animate-spin' : ''}`} />
-                Re-check
-              </button>
-            </div>
-
-            <p className="mt-1 text-xs text-ink-muted">
-              Live connection status for <code className="font-semibold text-ink">us-west-1</code>.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              <StatusRow
-                icon={<Database className="h-4 w-4" />}
-                label="Postgres & RPC"
-                state={status.database.state}
-                detail={status.database.detail}
-              />
-              <StatusRow
-                icon={<ShieldCheck className="h-4 w-4" />}
-                label="Supabase Auth"
-                state={status.auth.state}
-                detail={status.auth.detail}
-              />
-              <StatusRow
-                icon={<Radio className="h-4 w-4" />}
-                label="Realtime Socket"
-                state={status.realtime.state}
-                detail={status.realtime.detail}
-              />
+            <h1 className="text-5xl font-bold uppercase tracking-tight text-ink sm:text-6xl">
+              <span className="text-cobalt">Who</span>
+              <span className="text-coral">Guesser</span>
+            </h1>
+            <div className="mx-auto flex h-1 w-28 overflow-hidden">
+              <span className="flex-1 bg-cobalt" />
+              <span className="flex-1 bg-coral" />
             </div>
           </div>
 
-          <div
-            className={`mt-6 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-              allOk
-                ? 'border-sage/30 bg-sage-soft text-sage'
-                : 'border-border-warm bg-tabletop text-ink-muted'
-            }`}
-          >
-            {allOk
-              ? 'All Supabase services healthy & connected.'
-              : running
-                ? 'Verifying live Supabase connection...'
-                : 'Check details above if any service reported an error.'}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/auth"
+              className="wg-btn-secondary inline-flex min-w-[164px] items-center justify-center rounded-sm px-7 py-3.5 text-sm font-bold uppercase tracking-wider"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/auth?mode=signup"
+              className="wg-btn-primary inline-flex min-w-[164px] items-center justify-center rounded-sm px-7 py-3.5 text-sm font-bold uppercase tracking-wider"
+            >
+              Create Account
+            </Link>
           </div>
         </section>
       </div>
+    );
+  }
 
-      {/* Quick Links when Signed In */}
-      {user && profile?.username && (
-        <section className="grid gap-4 sm:grid-cols-3">
-          <Link
-            to="/library"
-            className="group rounded-2xl border-2 border-border-warm bg-card-paper p-5 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-coral/40"
-          >
-            <Image className="h-6 w-6 text-coral" />
-            <h3 className="mt-3 text-base font-bold text-ink">Image Library</h3>
-            <p className="mt-1 text-xs text-ink-muted">
-              Upload, crop, and label your private card photos.
-            </p>
-          </Link>
-          <Link
-            to="/boards"
-            className="group rounded-2xl border-2 border-border-warm bg-card-paper p-5 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-cobalt/40"
-          >
-            <Layers className="h-6 w-6 text-cobalt" />
-            <h3 className="mt-3 text-base font-bold text-ink">Saved Boards</h3>
-            <p className="mt-1 text-xs text-ink-muted">
-              Create reusable decks and share with friends or publicly.
-            </p>
-          </Link>
-          <Link
-            to="/friends"
-            className="group rounded-2xl border-2 border-border-warm bg-card-paper p-5 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-sage/40"
-          >
-            <Users className="h-6 w-6 text-sage" />
-            <h3 className="mt-3 text-base font-bold text-ink">Friends & Invites</h3>
-            <p className="mt-1 text-xs text-ink-muted">
-              Add friends by @username and challenge them live.
-            </p>
-          </Link>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function StatusRow({
-  icon,
-  label,
-  state,
-  detail,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  state: CheckState;
-  detail: string;
-}) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border-warm bg-tabletop px-3.5 py-2.5">
-      <div className="mt-0.5 text-ink-muted">{icon}</div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-ink">{label}</span>
-          {state === 'ok' && <CheckCircle2 className="h-4 w-4 shrink-0 text-sage" />}
-          {state === 'error' && <XCircle className="h-4 w-4 shrink-0 text-coral" />}
-          {state === 'checking' && (
-            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-amber-warm" />
+    <div className="space-y-12 py-4 sm:py-8">
+      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        {/* Left: Primary Headline + Actions */}
+        <section className="space-y-6 lg:col-span-7 lg:pt-3">
+          <div className="space-y-3">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted">
+              @{profile?.username}
+            </p>
+            <h1 className="text-4xl font-bold leading-[1.06] text-ink sm:text-5xl">
+              Ready for a round, {profile?.display_name || profile?.username}?
+            </h1>
+            <p className="max-w-lg text-base leading-relaxed text-ink-muted">
+              Start a match from your saved boards, mix photos on the fly, or enter a friend&apos;s
+              room code to jump straight in.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-stretch">
+            <Link
+              to="/play/new"
+              className="wg-btn-primary inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Host a Match
+            </Link>
+
+            <form onSubmit={(e) => void handleJoin(e)} className="flex max-w-xs flex-1 gap-2">
+              <input
+                type="text"
+                maxLength={6}
+                value={joinCode}
+                onChange={(e) => {
+                  setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''));
+                  setJoinError(null);
+                }}
+                placeholder="ROOM CODE"
+                aria-label="Room code"
+                className="w-full rounded-xl border border-border-warm bg-card-paper px-3.5 py-3 font-mono text-sm font-bold tracking-widest text-ink uppercase outline-none transition focus:border-cobalt"
+              />
+              <button
+                type="submit"
+                disabled={joining || joinCode.length !== 6}
+                className="wg-btn-secondary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-3 text-xs font-bold disabled:opacity-45"
+              >
+                {joining ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <DoorOpen className="h-4 w-4" />
+                )}
+                Join
+              </button>
+            </form>
+          </div>
+
+          {joinError && <p className="text-xs font-semibold text-coral">{joinError}</p>}
+
+          {counts && (
+            <div className="grid max-w-md grid-cols-3 divide-x divide-border-warm border-t border-border-warm pt-5">
+              <Link to="/library" className="pr-4 transition hover:opacity-75">
+                <p className="font-display text-2xl font-bold text-ink">{counts.images}</p>
+                <p className="text-xs font-medium text-ink-muted">Photos</p>
+              </Link>
+              <Link to="/boards" className="px-4 transition hover:opacity-75">
+                <p className="font-display text-2xl font-bold text-ink">{counts.boards}</p>
+                <p className="text-xs font-medium text-ink-muted">Boards</p>
+              </Link>
+              <Link to="/friends" className="pl-4 transition hover:opacity-75">
+                <p className="font-display text-2xl font-bold text-ink">{counts.friends}</p>
+                <p className="text-xs font-medium text-ink-muted">Friends</p>
+              </Link>
+            </div>
           )}
-        </div>
-        <p className="mt-0.5 truncate text-[11px] text-ink-muted" title={detail}>
-          {detail}
-        </p>
+        </section>
+
+        {/* Right: Your Table */}
+        <aside className="lg:col-span-5">
+          <div className="wg-surface divide-y divide-border-warm overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Your Table
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/library"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted transition hover:text-ink"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload
+                </Link>
+                <span className="text-border-warm">·</span>
+                <Link
+                  to="/boards/new"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-coral transition hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New Board
+                </Link>
+              </div>
+            </div>
+
+            {openMatches.length > 0 && (
+              <div className="space-y-2 p-5">
+                <p className="text-xs font-bold text-ink">Active Rooms</p>
+                <div className="space-y-2">
+                  {openMatches.map((m) => (
+                    <Link
+                      key={m.id}
+                      to={`/room/${m.room_code}`}
+                      className="flex items-center justify-between rounded-lg border border-border-warm bg-tabletop px-3.5 py-2.5 text-xs transition hover:border-coral"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Gamepad2 className="h-3.5 w-3.5 text-coral" />
+                        <span className="font-mono font-bold text-ink">{m.room_code}</span>
+                        <span className="rounded bg-card-paper px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ink-muted">
+                          {m.status}
+                        </span>
+                      </div>
+                      <span className="font-semibold text-ink-muted">{m.card_count} cards →</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5 p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-ink">Recent Boards</p>
+                <Link to="/boards" className="text-xs font-semibold text-ink-muted hover:text-ink">
+                  View all
+                </Link>
+              </div>
+
+              {recentBoards.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border-warm bg-tabletop p-4 text-xs text-ink-muted">
+                  No saved boards yet. Upload at least 4 photos in{' '}
+                  <Link to="/library" className="font-semibold text-ink underline">
+                    Library
+                  </Link>{' '}
+                  or build your first deck.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {recentBoards.map((board) => (
+                    <Link
+                      key={board.id}
+                      to={board.card_count >= 4 ? `/play/new?board=${board.id}` : `/boards/${board.id}`}
+                      className="group flex items-center justify-between rounded-lg border border-border-warm bg-tabletop px-3.5 py-2.5 text-xs transition hover:border-cobalt"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Layers className="h-3.5 w-3.5 shrink-0 text-cobalt" />
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-ink">{board.title}</p>
+                          <p className="text-[11px] text-ink-muted">
+                            {board.card_count} cards · {board.visibility}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted transition group-hover:text-ink" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

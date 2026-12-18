@@ -283,7 +283,7 @@ export default function BoardsPage() {
                   <div className="absolute left-3 top-3">
                     <VisibilityBadge visibility={board.visibility} />
                   </div>
-                  <div className="absolute bottom-3 right-3 rounded-lg bg-ink/80 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                  <div className="absolute bottom-3 right-3 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
                     {board.card_count} {board.card_count === 1 ? 'card' : 'cards'}
                   </div>
                 </Link>

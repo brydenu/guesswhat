@@ -44,6 +44,7 @@ export default function BoardEditorPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mobileSection, setMobileSection] = useState<'details' | 'cards'>('details');
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -271,8 +272,34 @@ export default function BoardEditorPage() {
       )}
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+        {/* Mobile Section Tabs (prevents long cluttered stack on phones) */}
+        <div className="wg-card grid grid-cols-2 gap-1.5 p-1.5 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileSection('details')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              mobileSection === 'details' ? 'bg-cobalt text-white' : 'text-ink-muted'
+            }`}
+          >
+            1. Details &amp; Privacy
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileSection('cards')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              mobileSection === 'cards' ? 'bg-cobalt text-white' : 'text-ink-muted'
+            }`}
+          >
+            2. Cards ({selectedIds.length})
+          </button>
+        </div>
+
         {/* Board Details */}
-        <section className="grid gap-4 rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)] md:grid-cols-2">
+        <section
+          className={`wg-surface grid gap-4 p-6 md:grid-cols-2 ${
+            mobileSection === 'details' ? 'grid' : 'hidden md:grid'
+          }`}
+        >
           <div className="space-y-4">
             <div>
               <label htmlFor="board-title" className="block text-xs font-bold text-ink">
@@ -335,7 +362,9 @@ export default function BoardEditorPage() {
         </section>
 
         {/* Selected Deck Order */}
-        <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
+        <section
+          className={`wg-surface p-6 ${mobileSection === 'cards' ? 'block' : 'hidden md:block'}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-ink">
@@ -436,7 +465,9 @@ export default function BoardEditorPage() {
         </section>
 
         {/* Image Library Picker */}
-        <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
+        <section
+          className={`wg-surface p-6 ${mobileSection === 'cards' ? 'block' : 'hidden md:block'}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-ink">Your Image Library</h2>
@@ -522,7 +553,7 @@ export default function BoardEditorPage() {
                         className={`absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
                           isSelected
                             ? 'border-cobalt bg-cobalt text-white'
-                            : 'border-white/80 bg-ink/30 text-transparent group-hover:border-white'
+                            : 'border-white/80 bg-black/40 text-transparent group-hover:border-white'
                         }`}
                       >
                         <Check className="h-3.5 w-3.5" />

@@ -50,16 +50,15 @@ interface FriendBoard {
   card_count: number;
 }
 
+type FriendsTab = 'friends' | 'requests' | 'add';
+
 export default function FriendsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const {
-    friendshipsVersion,
-    pendingInvites,
-    declineInvite,
-    refreshNotifications,
-  } = useRealtimeNotifications();
+  const { friendshipsVersion, pendingInvites, declineInvite, refreshNotifications } =
+    useRealtimeNotifications();
 
+  const [tab, setTab] = useState<FriendsTab>('friends');
   const [friendships, setFriendships] = useState<FriendshipItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +124,6 @@ export default function FriendsPage() {
     void loadFriendships();
   }, [loadFriendships, friendshipsVersion]);
 
-  // Debounced search by @username
   useEffect(() => {
     if (!user) return;
     const clean = normalizeUsername(searchQuery);
@@ -162,9 +160,7 @@ export default function FriendsPage() {
 
   const relationshipByUserId = useMemo(() => {
     const map = new Map<string, FriendshipItem>();
-    for (const f of friendships) {
-      map.set(f.other.id, f);
-    }
+    for (const f of friendships) map.set(f.other.id, f);
     return map;
   }, [friendships]);
 
@@ -276,180 +272,247 @@ export default function FriendsPage() {
     navigate(`/room/${invite.room_code}`);
   };
 
+  const totalRequests = incomingRequests.length + outgoingRequests.length;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-ink">Friends & Invites</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Find players by @username, manage requests, browse friends&apos; shared boards, and accept
-          live game invites.
-        </p>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-extrabold text-ink">Friends</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Add friends by @username, browse their shared boards, and send live invites.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setTab('add')}
+          className="wg-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
+        >
+          <UserPlus className="h-4 w-4" />
+          Add Friend
+        </button>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-coral/30 bg-coral-soft px-4 py-3 text-xs font-semibold text-coral-dark">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-coral/35 bg-coral-soft px-4 py-3 text-xs font-semibold text-coral-dark">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Pending Live Game Invites */}
+      {/* Pending Live Game Invites (only shown when active) */}
       {pendingInvites.length > 0 && (
-        <section className="rounded-3xl border-2 border-coral/40 bg-coral-soft/60 p-5 shadow-[var(--shadow-card)]">
-          <h2 className="flex items-center gap-2 text-base font-bold text-coral-dark">
-            <Gamepad2 className="h-5 w-5" />
-            Pending Game Invites ({pendingInvites.length})
-          </h2>
-          <div className="mt-3 space-y-2.5">
-            {pendingInvites.map((invite) => (
-              <div
-                key={invite.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-warm bg-card-paper p-3.5"
-              >
-                <div className="flex items-center gap-3">
-                  <PlayerAvatar
-                    avatarPath={invite.inviter_avatar_path}
-                    name={invite.inviter_display_name || invite.inviter_username || '?'}
-                  />
-                  <div>
-                    <p className="text-sm font-bold text-ink">
-                      {invite.inviter_display_name || `@${invite.inviter_username}`}
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      Invited you to room{' '}
-                      <span className="font-mono font-bold text-ink">{invite.room_code}</span>
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busyId === `invite-${invite.id}`}
-                    onClick={() => void handleJoinInvite(invite)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-3.5 py-2 text-xs font-bold text-white shadow-[var(--shadow-button-coral)] hover:bg-coral-dark disabled:opacity-50"
-                  >
-                    {busyId === `invite-${invite.id}` && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    )}
-                    Join Room
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void declineInvite(invite.id)}
-                    className="rounded-xl border border-border-warm bg-tabletop px-3 py-2 text-xs font-bold text-ink-muted hover:text-ink"
-                  >
-                    Decline
-                  </button>
+        <section className="wg-surface border-coral/50 p-4 space-y-2.5">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-coral">
+            <Gamepad2 className="h-4 w-4" />
+            Live Game Invites ({pendingInvites.length})
+          </p>
+          {pendingInvites.map((invite) => (
+            <div
+              key={invite.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-warm bg-tabletop p-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <PlayerAvatar
+                  avatarPath={invite.inviter_avatar_path}
+                  name={invite.inviter_display_name || invite.inviter_username || '?'}
+                />
+                <div>
+                  <p className="text-sm font-bold text-ink">
+                    {invite.inviter_display_name || `@${invite.inviter_username}`}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Room <span className="font-mono font-bold text-ink">{invite.room_code}</span>
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === `invite-${invite.id}`}
+                  onClick={() => void handleJoinInvite(invite)}
+                  className="wg-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50"
+                >
+                  {busyId === `invite-${invite.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Join
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void declineInvite(invite.id)}
+                  className="rounded-xl border border-border-warm bg-card-paper px-3 py-2 text-xs font-bold text-ink-muted hover:text-ink"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ))}
         </section>
       )}
 
-      {/* Search & Add Friend */}
-      <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
-        <h2 className="text-lg font-bold text-ink">Add Friend by @username</h2>
-        <div className="relative mt-3">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Type at least 2 letters of a @username..."
-            className="w-full rounded-xl border-2 border-border-warm bg-tabletop py-2.5 pl-10 pr-10 text-sm font-medium text-ink outline-none focus:border-cobalt focus:bg-card-paper"
-          />
-          {searching && (
-            <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-ink-muted" />
-          )}
-        </div>
+      {/* Clean 3-Tab Switcher */}
+      <div className="wg-card grid grid-cols-3 gap-1.5 p-1.5">
+        <TabPill
+          active={tab === 'friends'}
+          onClick={() => setTab('friends')}
+          label={`Friends (${acceptedFriends.length})`}
+        />
+        <TabPill
+          active={tab === 'requests'}
+          onClick={() => setTab('requests')}
+          label={`Requests (${totalRequests})`}
+          badge={incomingRequests.length}
+        />
+        <TabPill active={tab === 'add'} onClick={() => setTab('add')} label="Add Friend" />
+      </div>
 
-        {normalizeUsername(searchQuery).length >= 2 && !searching && (
-          <div className="mt-3 space-y-2">
-            {searchResults.length === 0 ? (
-              <p className="rounded-xl bg-tabletop px-4 py-3 text-xs font-medium text-ink-muted">
-                No players found matching &ldquo;@{normalizeUsername(searchQuery)}&rdquo;.
+      {/* TAB 1: ACCEPTED FRIENDS */}
+      {tab === 'friends' && (
+        <section key="tab-friends" className="wg-surface wg-turn-sweep p-5">
+          {loading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-coral" />
+            </div>
+          ) : acceptedFriends.length === 0 ? (
+            <div className="py-10 text-center">
+              <Users className="mx-auto h-10 w-10 text-ink-muted opacity-40" />
+              <p className="mt-3 text-base font-bold text-ink">No friends yet</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Find friends by @username to share boards and invite them to matches.
               </p>
-            ) : (
-              searchResults.map((person) => {
-                const rel = relationshipByUserId.get(person.id);
+              <button
+                type="button"
+                onClick={() => setTab('add')}
+                className="wg-btn-secondary mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+              >
+                <UserPlus className="h-4 w-4" />
+                Find Friends
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {acceptedFriends.map((friend) => {
+                const isExpanded = expandedFriendId === friend.other.id;
+                const boards = friendBoardsMap[friend.other.id] ?? [];
+
                 return (
                   <div
-                    key={person.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-warm bg-tabletop px-4 py-3"
+                    key={friend.id}
+                    className="overflow-hidden rounded-2xl border border-border-warm bg-tabletop"
                   >
-                    <div className="flex items-center gap-3">
-                      <PlayerAvatar
-                        avatarPath={person.avatar_path}
-                        name={person.display_name || person.username || '?'}
-                      />
-                      <div>
-                        <p className="text-sm font-bold text-ink">
-                          {person.display_name || `@${person.username}`}
-                        </p>
-                        <p className="text-xs font-semibold text-ink-muted">@{person.username}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                      <div className="flex items-center gap-3">
+                        <PlayerAvatar
+                          avatarPath={friend.other.avatar_path}
+                          name={friend.other.display_name || friend.other.username || '?'}
+                        />
+                        <div>
+                          <p className="text-sm font-bold text-ink">
+                            {friend.other.display_name || `@${friend.other.username}`}
+                          </p>
+                          <p className="text-xs font-semibold text-ink-muted">
+                            @{friend.other.username}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleFriendBoards(friend.other.id)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-border-warm bg-card-paper px-3 py-1.5 text-xs font-bold text-ink hover:bg-tabletop-deep"
+                        >
+                          <Layers className="h-3.5 w-3.5 text-cobalt" />
+                          Boards
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        <Link
+                          to={`/play/new?invite=${friend.other.id}`}
+                          className="wg-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Challenge
+                        </Link>
+
+                        <button
+                          type="button"
+                          disabled={busyId === friend.id}
+                          onClick={() =>
+                            void handleRemoveFriendship(
+                              friend.id,
+                              `Remove @${friend.other.username} from your friends?`
+                            )
+                          }
+                          title="Remove friend"
+                          className="rounded-xl border border-border-warm bg-card-paper p-1.5 text-ink-muted hover:border-coral hover:bg-coral-soft hover:text-coral disabled:opacity-50"
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
 
-                    {!rel ? (
-                      <button
-                        type="button"
-                        disabled={busyId === person.id}
-                        onClick={() => void handleSendRequest(person.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-cobalt px-3.5 py-2 text-xs font-bold text-white shadow-[var(--shadow-button-cobalt)] hover:bg-cobalt-dark disabled:opacity-50"
-                      >
-                        {busyId === person.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <UserPlus className="h-3.5 w-3.5" />
-                        )}
-                        Add Friend
-                      </button>
-                    ) : rel.status === 'accepted' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-3 py-1 text-xs font-bold text-sage">
-                        <UserCheck className="h-3.5 w-3.5" />
-                        Friends
-                      </span>
-                    ) : rel.direction === 'outgoing' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-tabletop-deep px-3 py-1 text-xs font-bold text-ink-muted">
-                        <Clock className="h-3.5 w-3.5" />
-                        Request Sent
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busyId === rel.id}
-                        onClick={() => void handleAcceptRequest(rel.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-sage px-3.5 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Accept Request
-                      </button>
-                    )}
+                    <div className="wg-accordion" data-open={isExpanded ? 'true' : 'false'}>
+                      <div>
+                        <div className="border-t border-border-warm bg-card-paper px-4 py-3">
+                          {loadingBoardsFor === friend.other.id ? (
+                            <div className="flex items-center gap-2 py-2 text-xs text-ink-muted">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Loading shared boards...
+                            </div>
+                          ) : boards.length === 0 ? (
+                            <p className="py-1 text-xs text-ink-muted">
+                              No shared Friends or Public boards yet.
+                            </p>
+                          ) : (
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {boards.map((board) => (
+                                <Link
+                                  key={board.id}
+                                  to={`/boards/${board.id}`}
+                                  className="flex items-center justify-between gap-2 rounded-xl border border-border-warm bg-tabletop px-3 py-2 text-xs transition hover:border-cobalt"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-bold text-ink">{board.title}</p>
+                                    <p className="text-[11px] text-ink-muted">
+                                      {board.card_count} {board.card_count === 1 ? 'card' : 'cards'}
+                                    </p>
+                                  </div>
+                                  <VisibilityBadge visibility={board.visibility} />
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 );
-              })
-            )}
-          </div>
-        )}
-      </section>
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
-      {/* Incoming & Outgoing Requests */}
-      {(incomingRequests.length > 0 || outgoingRequests.length > 0) && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {/* Incoming */}
-          <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-5 shadow-[var(--shadow-card)]">
-            <h2 className="text-base font-bold text-ink">
-              Incoming Requests ({incomingRequests.length})
+      {/* TAB 2: INCOMING & SENT REQUESTS */}
+      {tab === 'requests' && (
+        <div key="tab-requests" className="wg-turn-sweep space-y-4">
+          <section className="wg-surface p-5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted">
+              Incoming ({incomingRequests.length})
             </h2>
             {incomingRequests.length === 0 ? (
-              <p className="mt-3 text-xs text-ink-muted">No incoming requests.</p>
+              <p className="mt-3 text-xs text-ink-muted">No incoming friend requests.</p>
             ) : (
               <div className="mt-3 space-y-2.5">
                 {incomingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between gap-2 rounded-2xl border border-border-warm bg-tabletop p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-warm bg-tabletop p-3"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <PlayerAvatar
@@ -468,7 +531,6 @@ export default function FriendsPage() {
                         type="button"
                         disabled={busyId === req.id}
                         onClick={() => void handleAcceptRequest(req.id)}
-                        title="Accept"
                         className="inline-flex items-center gap-1 rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
                       >
                         <Check className="h-3.5 w-3.5" />
@@ -479,7 +541,7 @@ export default function FriendsPage() {
                         disabled={busyId === req.id}
                         onClick={() => void handleRemoveFriendship(req.id)}
                         title="Decline"
-                        className="rounded-xl border border-border-warm bg-card-paper p-1.5 text-ink-muted hover:border-coral hover:text-coral-dark"
+                        className="rounded-xl border border-border-warm bg-card-paper p-1.5 text-ink-muted hover:border-coral hover:text-coral"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -490,19 +552,18 @@ export default function FriendsPage() {
             )}
           </section>
 
-          {/* Outgoing */}
-          <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-5 shadow-[var(--shadow-card)]">
-            <h2 className="text-base font-bold text-ink">
-              Sent Requests ({outgoingRequests.length})
+          <section className="wg-surface p-5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted">
+              Sent ({outgoingRequests.length})
             </h2>
             {outgoingRequests.length === 0 ? (
-              <p className="mt-3 text-xs text-ink-muted">No pending sent requests.</p>
+              <p className="mt-3 text-xs text-ink-muted">No outgoing friend requests.</p>
             ) : (
               <div className="mt-3 space-y-2.5">
                 {outgoingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between gap-2 rounded-2xl border border-border-warm bg-tabletop p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-warm bg-tabletop p-3"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <PlayerAvatar
@@ -520,7 +581,7 @@ export default function FriendsPage() {
                       type="button"
                       disabled={busyId === req.id}
                       onClick={() => void handleRemoveFriendship(req.id)}
-                      className="rounded-xl border border-border-warm bg-card-paper px-3 py-1.5 text-xs font-bold text-ink-muted hover:border-coral hover:text-coral-dark"
+                      className="rounded-xl border border-border-warm bg-card-paper px-3 py-1.5 text-xs font-bold text-ink-muted hover:border-coral hover:text-coral"
                     >
                       Cancel
                     </button>
@@ -532,133 +593,129 @@ export default function FriendsPage() {
         </div>
       )}
 
-      {/* Accepted Friends List */}
-      <section className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)]">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-            <Users className="h-5 w-5 text-cobalt" />
-            Your Friends ({acceptedFriends.length})
-          </h2>
-        </div>
-
-        {loading ? (
-          <div className="flex justify-center py-10">
-            <Loader2 className="h-6 w-6 animate-spin text-coral" />
+      {/* TAB 3: ADD FRIEND BY @USERNAME */}
+      {tab === 'add' && (
+        <section key="tab-add" className="wg-surface wg-turn-sweep space-y-4 p-5">
+          <div>
+            <h2 className="text-base font-bold text-ink">Search by @username</h2>
+            <p className="text-xs text-ink-muted">Type at least 2 characters to find players.</p>
           </div>
-        ) : acceptedFriends.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-border-warm bg-tabletop p-8 text-center">
-            <p className="text-sm font-bold text-ink">No friends added yet</p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Search for a friend&apos;s @username above to send your first request.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-4 space-y-3">
-            {acceptedFriends.map((friend) => {
-              const isExpanded = expandedFriendId === friend.other.id;
-              const boards = friendBoardsMap[friend.other.id] ?? [];
 
-              return (
-                <div
-                  key={friend.id}
-                  className="overflow-hidden rounded-2xl border-2 border-border-warm bg-tabletop"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="flex items-center gap-3">
-                      <PlayerAvatar
-                        avatarPath={friend.other.avatar_path}
-                        name={friend.other.display_name || friend.other.username || '?'}
-                      />
-                      <div>
-                        <p className="text-sm font-bold text-ink">
-                          {friend.other.display_name || `@${friend.other.username}`}
-                        </p>
-                        <p className="text-xs font-semibold text-ink-muted">
-                          @{friend.other.username}
-                        </p>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="e.g. player_one"
+              className="w-full rounded-xl border-2 border-border-warm bg-tabletop py-2.5 pl-10 pr-10 text-sm font-medium text-ink outline-none focus:border-cobalt focus:bg-card-paper"
+            />
+            {searching && (
+              <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-ink-muted" />
+            )}
+          </div>
+
+          {normalizeUsername(searchQuery).length >= 2 && !searching && (
+            <div className="space-y-2">
+              {searchResults.length === 0 ? (
+                <p className="rounded-xl bg-tabletop px-4 py-3 text-xs font-medium text-ink-muted">
+                  No players found matching &ldquo;@{normalizeUsername(searchQuery)}&rdquo;.
+                </p>
+              ) : (
+                searchResults.map((person) => {
+                  const rel = relationshipByUserId.get(person.id);
+                  return (
+                    <div
+                      key={person.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-warm bg-tabletop px-3.5 py-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <PlayerAvatar
+                          avatarPath={person.avatar_path}
+                          name={person.display_name || person.username || '?'}
+                        />
+                        <div>
+                          <p className="text-sm font-bold text-ink">
+                            {person.display_name || `@${person.username}`}
+                          </p>
+                          <p className="text-xs font-semibold text-ink-muted">@{person.username}</p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleFriendBoards(friend.other.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-border-warm bg-card-paper px-3 py-1.5 text-xs font-bold text-ink hover:bg-tabletop-deep"
-                      >
-                        <Layers className="h-3.5 w-3.5 text-cobalt" />
-                        Shared Boards
-                        {isExpanded ? (
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-
-                      <Link
-                        to={`/play?invite=${friend.other.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-3 py-1.5 text-xs font-bold text-white shadow-[var(--shadow-button-coral)] hover:bg-coral-dark"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        Challenge
-                      </Link>
-
-                      <button
-                        type="button"
-                        disabled={busyId === friend.id}
-                        onClick={() =>
-                          void handleRemoveFriendship(
-                            friend.id,
-                            `Remove @${friend.other.username} from your friends?`
-                          )
-                        }
-                        title="Remove friend"
-                        className="rounded-xl border border-border-warm bg-card-paper p-1.5 text-ink-muted hover:border-coral hover:bg-coral-soft hover:text-coral-dark disabled:opacity-50"
-                      >
-                        <UserMinus className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="border-t border-border-warm bg-card-paper px-4 py-3">
-                      {loadingBoardsFor === friend.other.id ? (
-                        <div className="flex items-center gap-2 py-2 text-xs text-ink-muted">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Loading shared boards...
-                        </div>
-                      ) : boards.length === 0 ? (
-                        <p className="py-1 text-xs text-ink-muted">
-                          @{friend.other.username} hasn&apos;t shared any Friends or Public boards
-                          yet.
-                        </p>
+                      {!rel ? (
+                        <button
+                          type="button"
+                          disabled={busyId === person.id}
+                          onClick={() => void handleSendRequest(person.id)}
+                          className="wg-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50"
+                        >
+                          {busyId === person.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <UserPlus className="h-3.5 w-3.5" />
+                          )}
+                          Add Friend
+                        </button>
+                      ) : rel.status === 'accepted' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-3 py-1 text-xs font-bold text-sage">
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Friends
+                        </span>
+                      ) : rel.direction === 'outgoing' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-tabletop-deep px-3 py-1 text-xs font-bold text-ink-muted">
+                          <Clock className="h-3.5 w-3.5" />
+                          Sent
+                        </span>
                       ) : (
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {boards.map((board) => (
-                            <Link
-                              key={board.id}
-                              to={`/boards/${board.id}`}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-border-warm bg-tabletop px-3 py-2 text-xs transition hover:border-cobalt"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-bold text-ink">{board.title}</p>
-                                <p className="text-[11px] text-ink-muted">
-                                  {board.card_count} {board.card_count === 1 ? 'card' : 'cards'}
-                                </p>
-                              </div>
-                              <VisibilityBadge visibility={board.visibility} />
-                            </Link>
-                          ))}
-                        </div>
+                        <button
+                          type="button"
+                          disabled={busyId === rel.id}
+                          onClick={() => void handleAcceptRequest(rel.id)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-sage px-3.5 py-2 text-xs font-bold text-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Accept
+                        </button>
                       )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </section>
+      )}
     </div>
+  );
+}
+
+function TabPill({
+  active,
+  onClick,
+  label,
+  badge = 0,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  badge?: number;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+        active ? 'bg-cobalt text-white shadow-xs' : 'text-ink-muted hover:bg-tabletop hover:text-ink'
+      }`}
+    >
+      <span className="truncate">{label}</span>
+      {badge > 0 && (
+        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-coral px-1 text-[10px] font-bold text-white">
+          {badge}
+        </span>
+      )}
+    </button>
   );
 }
 

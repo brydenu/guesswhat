@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Loader2, Search, ShieldAlert, X } from 'lucide-react';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import type { Tables } from '../../types/database';
 
 type MatchCardRow = Tables<'match_cards'>;
@@ -28,6 +29,7 @@ export default function GuessModal({
   const [search, setSearch] = useState('');
   const [onlyStanding, setOnlyStanding] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const { mounted, state } = useAnimatedPresence(open, 160);
 
   const filteredCards = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -38,14 +40,22 @@ export default function GuessModal({
     });
   }, [cards, flippedSet, onlyStanding, search]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const selectedCard = cards.find((c) => c.id === selectedId) ?? null;
   const isSuddenDeath = wrongGuessRule === 'sudden_death';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl border-2 border-border-warm bg-card-paper shadow-xl">
+    <div
+      data-state={state}
+      onClick={() => !submitting && onClose()}
+      className="wg-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+    >
+      <div
+        data-state={state}
+        onClick={(e) => e.stopPropagation()}
+        className="wg-surface wg-modal flex max-h-[90vh] w-full max-w-2xl flex-col shadow-xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border-warm px-6 py-4">
           <div>

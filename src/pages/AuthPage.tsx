@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   AtSign,
   CheckCircle2,
   KeyRound,
-  LayoutGrid,
   Loader2,
   Mail,
   User as UserIcon,
@@ -20,9 +19,12 @@ export default function AuthPage() {
     useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const fromPath = (location.state as { from?: string } | null)?.from || '/';
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>(() =>
+    searchParams.get('mode') === 'signup' ? 'signup' : 'signin'
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -106,17 +108,18 @@ export default function AuthPage() {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-coral text-white shadow-[var(--shadow-button-coral)]">
-              <LayoutGrid className="h-6 w-6" />
+            <div className="grid h-10 w-10 grid-cols-2 overflow-hidden rounded-sm border border-border-warm">
+              <span className="bg-cobalt" />
+              <span className="bg-coral" />
             </div>
-            <div className="text-left">
-              <h1 className="text-2xl font-bold tracking-tight text-ink">GuessWhat</h1>
-              <p className="text-xs font-medium text-ink-muted">Custom Live Tabletop Game</p>
-            </div>
+            <h1 className="text-2xl font-bold uppercase tracking-tight">
+              <span className="text-cobalt">Who</span>
+              <span className="text-coral">Guesser</span>
+            </h1>
           </Link>
         </div>
 
-        <div className="rounded-3xl border-2 border-border-warm bg-card-paper p-6 shadow-[var(--shadow-card)] sm:p-8">
+        <div className="wg-surface p-6 sm:p-8">
           {/* Mode Tabs */}
           <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border-warm bg-tabletop p-1.5">
             <button

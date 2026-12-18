@@ -1,56 +1,313 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+@theme inline {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Warm modern tabletop palette */
-  --color-tabletop: #faf6f0;
-  --color-tabletop-deep: #f2eadf;
-  --color-card-paper: #fffdf9;
-  --color-ink: #1e293b;
-  --color-ink-muted: #526071;
-  --color-border-warm: #e4d9c8;
+  /* Sharp, modern geometry across the entire app */
+  --radius-3xl: 6px;
+  --radius-2xl: 4px;
+  --radius-xl: 3px;
+  --radius-lg: 2px;
+  --radius-md: 2px;
+  --radius-sm: 2px;
 
-  /* Bold player accents */
-  --color-coral: #e85d4a;
-  --color-coral-dark: #c94635;
-  --color-coral-soft: #fdece9;
-  --color-cobalt: #2b6cb0;
-  --color-cobalt-dark: #1f538c;
-  --color-cobalt-soft: #e8f1fa;
+  /* Dynamic semantic tokens backed by [data-theme] CSS variables */
+  --color-canvas: var(--wg-canvas);
+  --color-tabletop: var(--wg-inset);
+  --color-tabletop-deep: var(--wg-inset-deep);
+  --color-card-paper: var(--wg-surface);
+  --color-elevated: var(--wg-elevated);
+  --color-ink: var(--wg-ink);
+  --color-ink-muted: var(--wg-ink-muted);
+  --color-border-warm: var(--wg-border);
 
-  /* Status colors */
-  --color-sage: #2f855a;
-  --color-sage-soft: #e6f4ec;
-  --color-amber-warm: #d97706;
-  --color-amber-soft: #fef3c7;
+  /* Two Bold Primary Colors: Classic Red & Classic Blue */
+  --color-coral: var(--wg-coral);
+  --color-coral-dark: var(--wg-coral-dark);
+  --color-coral-soft: var(--wg-coral-soft);
+  --color-cobalt: var(--wg-cobalt);
+  --color-cobalt-dark: var(--wg-cobalt-dark);
+  --color-cobalt-soft: var(--wg-cobalt-soft);
 
-  /* Tactile tabletop shadows */
-  --shadow-card: 0 2px 0 0 #dfd2be, 0 8px 20px -8px rgba(30, 41, 59, 0.14);
-  --shadow-card-lifted: 0 5px 0 0 #d5c4ac, 0 14px 28px -10px rgba(30, 41, 59, 0.2);
-  --shadow-button-coral: 0 3px 0 0 #b83b2b;
-  --shadow-button-cobalt: 0 3px 0 0 #1a4778;
+  /* Status */
+  --color-sage: var(--wg-sage);
+  --color-sage-soft: var(--wg-sage-soft);
+  --color-amber-warm: var(--wg-amber);
+  --color-amber-soft: var(--wg-amber-soft);
+
+  /* Customizable Personal Board Color */
+  --color-tray: var(--wg-tray);
+  --color-tray-dark: var(--wg-tray-dark);
+  --color-tray-soft: var(--wg-tray-soft);
+  --color-tray-ink: var(--wg-tray-ink);
+}
+
+/* =====================================================================
+   THEME 1 (DEFAULT): CLASSIC RED & BLUE (SHARP MODERN LIGHT)
+   Clean architectural white/cool-slate with bold Guess Who Red & Blue
+   ===================================================================== */
+:root,
+[data-theme="classic"] {
+  color-scheme: light;
+  --wg-canvas: #f4f6f9;
+  --wg-surface: #ffffff;
+  --wg-elevated: #f8fafc;
+  --wg-inset: #eef2f6;
+  --wg-inset-deep: #e2e8f0;
+  --wg-ink: #0f172a;
+  --wg-ink-muted: #475569;
+  --wg-border: #cbd5e1;
+
+  --wg-coral: #dc2626;
+  --wg-coral-dark: #991b1b;
+  --wg-coral-btn-hover: #b91c1c;
+  --wg-coral-soft: #fee2e2;
+
+  --wg-cobalt: #1d4ed8;
+  --wg-cobalt-dark: #1e3a8a;
+  --wg-cobalt-btn-hover: #1e40af;
+  --wg-cobalt-soft: #dbeafe;
+
+  --wg-sage: #15803d;
+  --wg-sage-soft: #dcfce7;
+  --wg-amber: #b45309;
+  --wg-amber-soft: #fef3c7;
+
+  --wg-border-w: 1px;
+  --wg-radius-lg: 4px;
+  --wg-radius-md: 3px;
+  --wg-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --wg-shadow-btn-coral: none;
+  --wg-shadow-btn-cobalt: none;
+  --wg-canvas-pattern: none;
+  --wg-canvas-pattern-size: auto;
+}
+
+/* =====================================================================
+   THEME 2: RED & BLUE DARK (SHARP MODERN DARK)
+   Crisp carbon dark with the same iconic Red & Blue primary pair
+   ===================================================================== */
+[data-theme="classic-dark"] {
+  color-scheme: dark;
+  --wg-canvas: #0c0f14;
+  --wg-surface: #141922;
+  --wg-elevated: #1b2230;
+  --wg-inset: #10141c;
+  --wg-inset-deep: #1e2636;
+  --wg-ink: #f8fafc;
+  --wg-ink-muted: #94a3b8;
+  --wg-border: #273142;
+
+  --wg-coral: #ef4444;
+  --wg-coral-dark: #fca5a5;
+  --wg-coral-btn-hover: #dc2626;
+  --wg-coral-soft: rgba(239, 68, 68, 0.16);
+
+  --wg-cobalt: #2563eb;
+  --wg-cobalt-dark: #93c5fd;
+  --wg-cobalt-btn-hover: #1d4ed8;
+  --wg-cobalt-soft: rgba(37, 99, 235, 0.2);
+
+  --wg-sage: #22c55e;
+  --wg-sage-soft: rgba(34, 197, 94, 0.16);
+  --wg-amber: #f59e0b;
+  --wg-amber-soft: rgba(245, 158, 11, 0.16);
+
+  --wg-border-w: 1px;
+  --wg-radius-lg: 4px;
+  --wg-radius-md: 3px;
+  --wg-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --wg-shadow-btn-coral: none;
+  --wg-shadow-btn-cobalt: none;
+  --wg-canvas-pattern: none;
+  --wg-canvas-pattern-size: auto;
+}
+
+/* =====================================================================
+   THEME 3: HIGH CONTRAST (STARK RED, BLUE & BLACK)
+   Zero-radius stark white canvas, 2px black frames & offset shadows
+   ===================================================================== */
+[data-theme="press"] {
+  color-scheme: light;
+  --wg-canvas: #ffffff;
+  --wg-surface: #ffffff;
+  --wg-elevated: #f8fafc;
+  --wg-inset: #f1f5f9;
+  --wg-inset-deep: #e2e8f0;
+  --wg-ink: #09090b;
+  --wg-ink-muted: #3f3f46;
+  --wg-border: #09090b;
+
+  --wg-coral: #e11d2a;
+  --wg-coral-dark: #09090b;
+  --wg-coral-btn-hover: #be1220;
+  --wg-coral-soft: #fee2e2;
+
+  --wg-cobalt: #1d4ed8;
+  --wg-cobalt-dark: #09090b;
+  --wg-cobalt-btn-hover: #1e40af;
+  --wg-cobalt-soft: #dbeafe;
+
+  --wg-sage: #15803d;
+  --wg-sage-soft: #dcfce7;
+  --wg-amber: #b45309;
+  --wg-amber-soft: #fef3c7;
+
+  --wg-border-w: 2px;
+  --wg-radius-lg: 0px;
+  --wg-radius-md: 0px;
+  --wg-shadow-card: 4px 4px 0 0 #09090b;
+  --wg-shadow-btn-coral: 3px 3px 0 0 #09090b;
+  --wg-shadow-btn-cobalt: 3px 3px 0 0 #09090b;
+  --wg-canvas-pattern: none;
+  --wg-canvas-pattern-size: auto;
+}
+
+/* =====================================================================
+   THEME 4: CARD CLUB (SHARP BAIZE GREEN & BRASS)
+   ===================================================================== */
+[data-theme="felt"] {
+  color-scheme: dark;
+  --wg-canvas: #10211b;
+  --wg-surface: #162c25;
+  --wg-elevated: #1e3830;
+  --wg-inset: #0d1c17;
+  --wg-inset-deep: #224238;
+  --wg-ink: #f4f2ec;
+  --wg-ink-muted: #9ab3a8;
+  --wg-border: #294c40;
+
+  --wg-coral: #dc2626;
+  --wg-coral-dark: #fca5a5;
+  --wg-coral-btn-hover: #b91c1c;
+  --wg-coral-soft: rgba(220, 38, 38, 0.22);
+
+  --wg-cobalt: #2563eb;
+  --wg-cobalt-dark: #93c5fd;
+  --wg-cobalt-btn-hover: #1d4ed8;
+  --wg-cobalt-soft: rgba(37, 99, 235, 0.22);
+
+  --wg-sage: #34d399;
+  --wg-sage-soft: rgba(52, 211, 153, 0.16);
+  --wg-amber: #e5b24c;
+  --wg-amber-soft: rgba(229, 178, 76, 0.18);
+
+  --wg-border-w: 1px;
+  --wg-radius-lg: 4px;
+  --wg-radius-md: 3px;
+  --wg-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --wg-shadow-btn-coral: none;
+  --wg-shadow-btn-cobalt: none;
+  --wg-canvas-pattern: none;
+  --wg-canvas-pattern-size: auto;
+}
+
+/* =====================================================================
+   CUSTOMIZABLE PERSONAL BOARD COLOR (OVERRIDDEN LIVE BY ANY PICKED HEX)
+   ===================================================================== */
+:root {
+  --wg-tray: #dc2626;
+  --wg-tray-dark: #991b1b;
+  --wg-tray-soft: rgba(220, 38, 38, 0.16);
+  --wg-tray-rim: #dc2626;
+  --wg-tray-ink: #ffffff;
+}
+
+:root {
+  --shadow-card: var(--wg-shadow-card);
+  --shadow-button-coral: var(--wg-shadow-btn-coral);
+  --shadow-button-cobalt: var(--wg-shadow-btn-cobalt);
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-tabletop);
-    color: var(--color-ink);
-    background-image: radial-gradient(rgba(180, 160, 130, 0.22) 1px, transparent 1px);
-    background-size: 22px 22px;
+    background-color: var(--wg-canvas);
+    color: var(--wg-ink);
+    background-image: var(--wg-canvas-pattern);
+    background-size: var(--wg-canvas-pattern-size);
+    min-height: 100vh;
+    transition: background-color 160ms ease, color 160ms ease;
   }
 
   h1,
   h2,
-  h3,
-  h4 {
+  h3 {
     font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 }
 
-/* Tactile 3D flip utilities (used for game board cards) */
+/* =====================================================================
+   SHARP THEME-REACTIVE PRIMITIVES
+   ===================================================================== */
+.wg-surface {
+  background-color: var(--wg-surface);
+  border: var(--wg-border-w) solid var(--wg-border);
+  border-radius: var(--wg-radius-lg);
+  box-shadow: var(--wg-shadow-card);
+}
+
+.wg-card {
+  background-color: var(--wg-surface);
+  border: var(--wg-border-w) solid var(--wg-border);
+  border-radius: var(--wg-radius-md);
+  box-shadow: var(--wg-shadow-card);
+}
+
+.wg-btn-primary {
+  background-color: var(--wg-coral);
+  color: #ffffff;
+  border: var(--wg-border-w) solid var(--wg-coral);
+  box-shadow: var(--wg-shadow-btn-coral);
+  transition: transform 100ms ease, background-color 130ms ease, border-color 130ms ease;
+}
+
+.wg-btn-secondary {
+  background-color: var(--wg-cobalt);
+  color: #ffffff;
+  border: var(--wg-border-w) solid var(--wg-cobalt);
+  box-shadow: var(--wg-shadow-btn-cobalt);
+  transition: transform 100ms ease, background-color 130ms ease, border-color 130ms ease;
+}
+
+[data-theme="press"] .wg-btn-primary,
+[data-theme="press"] .wg-btn-secondary {
+  border-color: #09090b;
+}
+
+.wg-btn-primary:hover:not(:disabled) {
+  background-color: var(--wg-coral-btn-hover);
+  border-color: var(--wg-coral-btn-hover);
+}
+
+.wg-btn-secondary:hover:not(:disabled) {
+  background-color: var(--wg-cobalt-btn-hover);
+  border-color: var(--wg-cobalt-btn-hover);
+}
+
+.wg-btn-primary:active:not(:disabled),
+.wg-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Physical Board Tray Container */
+.wg-tray {
+  background-color: color-mix(in srgb, var(--wg-tray) 9%, var(--wg-inset));
+  border: 2px solid var(--wg-tray-rim);
+  border-radius: var(--wg-radius-lg);
+}
+
+[data-theme="press"] .wg-tray {
+  border-color: #09090b;
+  box-shadow: 4px 4px 0 0 #09090b;
+}
+
+/* =====================================================================
+   3D CARD FLIP & HINGED TRAY ANIMATIONS
+   ===================================================================== */
 .perspective-1000 {
   perspective: 1000px;
 }
@@ -66,4 +323,299 @@
 
 .rotate-y-180 {
   transform: rotateY(180deg);
+}
+
+.rotate-x-180 {
+  transform: rotateX(180deg);
+}
+
+.wg-flip-inner {
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.wg-flip-vertical-down {
+  transform: rotateX(-180deg);
+}
+
+.wg-flip-horizontal-down {
+  transform: rotateY(180deg);
+}
+
+.wg-face-front {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateX(0deg) translateZ(0.5px);
+}
+
+.wg-face-back-x {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateX(180deg) translateZ(0.5px);
+}
+
+.wg-face-back-y {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(0.5px);
+}
+
+/* Opponent mini card-backs across the table */
+.wg-opp-tile {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, background-color 200ms ease;
+  transform-origin: bottom center;
+}
+
+.wg-opp-tile-down {
+  transform: rotateX(72deg) scaleY(0.35);
+  opacity: 0.28;
+}
+
+.wg-card-back-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 5px,
+    transparent 5px,
+    transparent 10px
+  );
+}
+
+@keyframes wg-foil {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  100% { transform: translateX(240%) skewX(-22deg); }
+}
+
+.wg-foil-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.22) 50%, transparent 100%);
+  animation: wg-foil 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes wg-deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wg-deal-in {
+  animation: wg-deal-in 240ms ease-out both;
+}
+
+@keyframes wg-turn-sweep {
+  0% { opacity: 0; transform: translateY(-5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.wg-turn-sweep {
+  animation: wg-turn-sweep 200ms ease-out both;
+}
+
+@keyframes wg-wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+.wg-wrong-shake {
+  animation: wg-wrong-shake 340ms ease-in-out;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* =====================================================================
+   SHARP OPEN / CLOSE TRANSITIONS FOR MENUS, MODALS, SHEETS & ACCORDIONS
+   ===================================================================== */
+.wg-backdrop {
+  opacity: 0;
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-backdrop[data-state="open"] {
+  opacity: 1;
+}
+
+.wg-backdrop[data-state="closing"] {
+  opacity: 0;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Dropdown & Popover menus (Theme/Style menu, Account menu) */
+.wg-popover {
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transition:
+    opacity 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-popover[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.wg-popover[data-state="closing"] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Centered Modals & Lightboxes */
+.wg-modal {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  transition:
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-modal[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.wg-modal[data-state="closing"] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition-duration: 145ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Smooth Enlarge / Lightbox Zoom Transition */
+.wg-zoom-backdrop {
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-zoom-backdrop[data-state="open"] {
+  opacity: 1;
+}
+
+.wg-zoom-backdrop[data-state="closing"] {
+  opacity: 0;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.wg-zoom-card {
+  opacity: 0;
+  transform: translateY(14px) scale(0.84);
+  transition:
+    opacity 230ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.wg-zoom-card[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.wg-zoom-card[data-state="closing"] {
+  opacity: 0;
+  transform: translateY(10px) scale(0.88);
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.wg-zoom-dock {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 210ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-zoom-dock[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.wg-zoom-dock[data-state="closing"] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition-duration: 170ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Mobile Slide-Up Bottom Sheets */
+.wg-sheet {
+  opacity: 0.6;
+  transform: translateY(100%);
+  transition:
+    opacity 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-sheet[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.wg-sheet[data-state="closing"] {
+  opacity: 0.4;
+  transform: translateY(100%);
+  transition-duration: 165ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Toast Notifications */
+.wg-toast {
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+  transition:
+    opacity 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wg-toast[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.wg-toast[data-state="closing"] {
+  opacity: 0;
+  transform: translateX(18px) scale(0.97);
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Smooth CSS Grid Accordion (Friends Shared Boards, etc.) */
+.wg-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease;
+}
+
+.wg-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.wg-accordion > div {
+  overflow: hidden;
 }

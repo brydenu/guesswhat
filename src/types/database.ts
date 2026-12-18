@@ -407,6 +407,7 @@ export type Database = {
       }
       matches: {
         Row: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -431,6 +432,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          allow_free_text_answers?: boolean
           card_count?: number
           created_at?: string
           current_turn_user_id?: string | null
@@ -454,6 +456,7 @@ export type Database = {
           wrong_guess_rule?: string
         }
         Update: {
+          allow_free_text_answers?: boolean
           card_count?: number
           created_at?: string
           current_turn_user_id?: string | null
@@ -524,6 +527,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null
+          board_color: string | null
           created_at: string
           display_name: string | null
           id: string
@@ -533,6 +537,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           avatar_path?: string | null
+          board_color?: string | null
           created_at?: string
           display_name?: string | null
           id: string
@@ -541,6 +546,7 @@ export type Database = {
         }
         Update: {
           avatar_path?: string | null
+          board_color?: string | null
           created_at?: string
           display_name?: string | null
           id?: string
@@ -557,6 +563,7 @@ export type Database = {
       answer_question: {
         Args: { p_answer: string; p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -589,6 +596,7 @@ export type Database = {
       ask_question: {
         Args: { p_match_id: number; p_question: string }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -621,6 +629,7 @@ export type Database = {
       create_rematch: {
         Args: { p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -653,6 +662,7 @@ export type Database = {
       end_turn: {
         Args: { p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -685,6 +695,7 @@ export type Database = {
       forfeit_match: {
         Args: { p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -738,6 +749,7 @@ export type Database = {
       join_match_by_code: {
         Args: { p_room_code: string }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -771,6 +783,40 @@ export type Database = {
       pick_secret_card: {
         Args: { p_match_card_id: number; p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
+          card_count: number
+          created_at: string
+          current_turn_user_id: string | null
+          finished_at: string | null
+          game_mode: string
+          guest_id: string | null
+          guest_remaining_count: number
+          host_id: string
+          host_remaining_count: number
+          id: number
+          rematch_match_id: number | null
+          room_code: string
+          secret_selection: string
+          source_board_id: number | null
+          started_at: string | null
+          status: string
+          turn_phase: string
+          updated_at: string
+          win_reason: string | null
+          winner_id: string | null
+          wrong_guess_rule: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "matches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_match_free_text_answers: {
+        Args: { p_allow: boolean; p_match_id: number }
+        Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -803,6 +849,7 @@ export type Database = {
       start_match: {
         Args: { p_match_id: number }
         Returns: {
+          allow_free_text_answers: boolean
           card_count: number
           created_at: string
           current_turn_user_id: string | null
@@ -968,3 +1015,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+
