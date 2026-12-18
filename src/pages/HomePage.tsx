@@ -17,12 +17,6 @@ interface RecentBoard {
   card_count: number;
 }
 
-interface TableCounts {
-  images: number;
-  boards: number;
-  friends: number;
-}
-
 export default function HomePage() {
   const { user, profile } = useAuth();
   const { pendingInvites } = useRealtimeNotifications();
@@ -34,7 +28,6 @@ export default function HomePage() {
 
   const [openMatches, setOpenMatches] = useState<ActiveRoomSummary[]>([]);
   const [recentBoards, setRecentBoards] = useState<RecentBoard[]>([]);
-  const [counts, setCounts] = useState<TableCounts | null>(null);
 
   const isSignedIn = Boolean(user && profile?.username);
 
@@ -42,13 +35,12 @@ export default function HomePage() {
     if (!user) {
       setOpenMatches([]);
       setRecentBoards([]);
-      setCounts(null);
       return;
     }
 
     let active = true;
     async function loadDashboard() {
-      const [matchesRes, boardsRes, imgCountRes, boardCountRes, friendCountRes] = await Promise.all([
+      const [matchesRes, boardsRes] = await Promise.all([
         supabase
           .from('matches')
           .select(ACTIVE_ROOM_SELECT)
@@ -62,18 +54,6 @@ export default function HomePage() {
           .eq('owner_id', user!.id)
           .order('updated_at', { ascending: false })
           .limit(3),
-        supabase
-          .from('images')
-          .select('id', { count: 'exact', head: true })
-          .eq('owner_id', user!.id),
-        supabase
-          .from('boards')
-          .select('id', { count: 'exact', head: true })
-          .eq('owner_id', user!.id),
-        supabase
-          .from('friendships')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'accepted'),
       ]);
 
       if (!active) return;
@@ -89,11 +69,6 @@ export default function HomePage() {
           card_count: ((b.board_images ?? []) as unknown[]).length,
         }))
       );
-      setCounts({
-        images: imgCountRes.count ?? 0,
-        boards: boardCountRes.count ?? 0,
-        friends: friendCountRes.count ?? 0,
-      });
     }
 
     void loadDashboard();
@@ -210,23 +185,6 @@ export default function HomePage() {
           </div>
 
           {joinError && <p className="text-xs font-semibold text-coral">{joinError}</p>}
-
-          {counts && (
-            <div className="grid max-w-md grid-cols-3 divide-x divide-border-warm border-t border-border-warm pt-5">
-              <Link to="/library" className="pr-4 transition hover:opacity-75">
-                <p className="font-display text-2xl font-bold text-ink">{counts.images}</p>
-                <p className="text-xs font-medium text-ink-muted">Photos</p>
-              </Link>
-              <Link to="/boards" className="px-4 transition hover:opacity-75">
-                <p className="font-display text-2xl font-bold text-ink">{counts.boards}</p>
-                <p className="text-xs font-medium text-ink-muted">Boards</p>
-              </Link>
-              <Link to="/friends" className="pl-4 transition hover:opacity-75">
-                <p className="font-display text-2xl font-bold text-ink">{counts.friends}</p>
-                <p className="text-xs font-medium text-ink-muted">Friends</p>
-              </Link>
-            </div>
-          )}
         </section>
 
         {/* Right: Your Table */}

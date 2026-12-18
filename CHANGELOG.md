@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.6] - 2026-12-18
+
+### Polish
+- **Home Page Cleanup (`HomePage`):** Removed the Photos / Boards / Friends count statline (and its extra count queries) from the signed-in home screen for a cleaner mobile and desktop layout.
+
 ## [0.5.5] - 2026-12-18
 
 ### Polish
