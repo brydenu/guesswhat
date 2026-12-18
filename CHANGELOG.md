@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.7] - 2026-12-18
+
+### Polish
+- **Cleaner Headers (`Navbar` & `LiveMatchView`):** Removed the standalone sound mute/unmute button from both the main navbar and the in-game match header since SFX toggling lives directly inside the adjacent Settings modal.
+
 ## [0.5.6] - 2026-12-18
 
 ### Polish

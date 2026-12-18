@@ -11,12 +11,9 @@ import {
   Play,
   User as UserIcon,
   Users,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { getAvatarPublicUrl, useAuth } from '../contexts/AuthContext';
 import { useRealtimeNotifications } from '../contexts/RealtimeNotificationsContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import CustomizePopover from './CustomizePopover';
 
@@ -29,7 +26,6 @@ export default function Navbar() {
     yourTurnCount,
     openChatDrawer,
   } = useRealtimeNotifications();
-  const { soundEnabled, toggleSound } = useTheme();
   const navigate = useNavigate();
 
   const [accountOpen, setAccountOpen] = useState(false);
@@ -152,15 +148,6 @@ export default function Navbar() {
                 )}
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={toggleSound}
-              title={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              className="rounded-xl border border-border-warm bg-tabletop p-2 text-ink-muted transition hover:bg-tabletop-deep hover:text-ink"
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
 
             <CustomizePopover />
 

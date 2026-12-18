@@ -28,8 +28,6 @@ import {
   ThumbsUp,
   Trophy,
   Undo2,
-  Volume2,
-  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -111,7 +109,7 @@ export default function LiveMatchView({
   onMatchUpdated,
 }: LiveMatchViewProps) {
   const navigate = useNavigate();
-  const { trayColor, cardsPerRow, soundEnabled, toggleSound, reducedMotion } = useTheme();
+  const { trayColor, cardsPerRow, reducedMotion } = useTheme();
   const eventsEndRef = useRef<HTMLDivElement>(null);
 
   const isHost = match.host_id === currentUserId;
@@ -1869,15 +1867,6 @@ export default function LiveMatchView({
               Results
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={toggleSound}
-            title={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            className="rounded-sm border border-border-warm bg-card-paper p-2 text-ink-muted hover:text-ink"
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
 
           <CustomizePopover compact />
         </div>
