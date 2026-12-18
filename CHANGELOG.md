@@ -2,6 +2,11 @@
 
 All notable changes to **WhoGuesser** are documented in this file.
 
+## [0.5.3] - 2026-12-18
+
+### Polish
+- **Quick Reaction Button Placement (`LiveMatchView`):** Moved the Quick Reaction (`SmilePlus`) popover out of the top match header into a compact square button sitting inline next to the `Q&A` | `Chat` tab toggle inside the history panel (desktop and mobile).
+
 ## [0.5.2] - 2026-12-18
 
 ### Polish

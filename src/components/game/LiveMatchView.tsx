@@ -195,7 +195,8 @@ export default function LiveMatchView({
   const [shuffledCardIds, setShuffledCardIds] = useState<number[] | null>(null);
 
   const [reactionMenuOpen, setReactionMenuOpen] = useState(false);
-  const reactionMenuRef = useRef<HTMLDivElement>(null);
+  const desktopReactionMenuRef = useRef<HTMLDivElement>(null);
+  const mobileReactionMenuRef = useRef<HTMLDivElement>(null);
   const reactionMenuPresence = useAnimatedPresence(reactionMenuOpen, 140);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const fxChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -267,7 +268,10 @@ export default function LiveMatchView({
   useEffect(() => {
     if (!reactionMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (reactionMenuRef.current && !reactionMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inDesktop = desktopReactionMenuRef.current?.contains(target) ?? false;
+      const inMobile = mobileReactionMenuRef.current?.contains(target) ?? false;
+      if (!inDesktop && !inMobile) {
         setReactionMenuOpen(false);
       }
     };
@@ -1361,12 +1365,12 @@ export default function LiveMatchView({
 
     return (
       <div className="wg-card flex flex-col p-4">
-        <div className="flex items-center justify-between gap-2 border-b border-border-warm pb-2.5">
-          <div className="grid w-full grid-cols-2 gap-1 rounded-sm bg-tabletop p-0.5">
+        <div className="flex items-center gap-2 border-b border-border-warm pb-2.5">
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-sm bg-tabletop p-0.5">
             <button
               type="button"
               onClick={() => setHistoryTab('qa')}
-              className={`rounded-sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`rounded-sm px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
                 historyTab === 'qa'
                   ? 'bg-card-paper text-ink shadow-xs'
                   : 'text-ink-muted hover:text-ink'
@@ -1380,7 +1384,7 @@ export default function LiveMatchView({
                 setHistoryTab('chat');
                 setUnreadChatCount(0);
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
                 historyTab === 'chat'
                   ? 'bg-card-paper text-ink shadow-xs'
                   : 'text-ink-muted hover:text-ink'
@@ -1397,6 +1401,50 @@ export default function LiveMatchView({
                 )
               )}
             </button>
+          </div>
+
+          {/* Square Quick Reaction Button */}
+          <div
+            ref={variant === 'desktop' ? desktopReactionMenuRef : mobileReactionMenuRef}
+            className="relative shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => setReactionMenuOpen((v) => !v)}
+              aria-expanded={reactionMenuOpen}
+              title="Send a quick reaction"
+              aria-label="Send a quick reaction"
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm border transition ${
+                reactionMenuOpen
+                  ? 'border-cobalt bg-cobalt-soft text-cobalt-dark'
+                  : 'border-border-warm bg-tabletop text-ink-muted hover:border-cobalt hover:bg-card-paper hover:text-ink'
+              }`}
+            >
+              <SmilePlus className="h-3.5 w-3.5" />
+            </button>
+
+            {reactionMenuPresence.mounted && (
+              <div
+                data-state={reactionMenuPresence.state}
+                className="wg-surface wg-popover absolute right-0 top-9 z-50 w-48 p-2"
+              >
+                <p className="mb-1.5 px-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  Quick Reaction
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  {QUICK_REACTIONS.map((rx) => (
+                    <button
+                      key={rx.id}
+                      type="button"
+                      onClick={() => handleSendReaction(rx.label)}
+                      className="rounded-sm border border-border-warm bg-tabletop px-2 py-1.5 text-xs font-bold text-ink transition hover:border-cobalt hover:bg-cobalt-soft hover:text-cobalt-dark"
+                    >
+                      {rx.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1811,43 +1859,6 @@ export default function LiveMatchView({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Quick Mid-Game Reactions Popover */}
-          <div ref={reactionMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setReactionMenuOpen((v) => !v)}
-              aria-expanded={reactionMenuOpen}
-              title="Send a quick reaction"
-              aria-label="Send a quick reaction"
-              className="rounded-sm border border-border-warm bg-card-paper p-2 text-ink-muted transition hover:bg-tabletop hover:text-ink"
-            >
-              <SmilePlus className="h-4 w-4" />
-            </button>
-
-            {reactionMenuPresence.mounted && (
-              <div
-                data-state={reactionMenuPresence.state}
-                className="wg-surface wg-popover absolute right-0 top-11 z-50 w-48 p-2"
-              >
-                <p className="mb-1.5 px-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                  Quick Reaction
-                </p>
-                <div className="grid grid-cols-2 gap-1">
-                  {QUICK_REACTIONS.map((rx) => (
-                    <button
-                      key={rx.id}
-                      type="button"
-                      onClick={() => handleSendReaction(rx.label)}
-                      className="rounded-sm border border-border-warm bg-tabletop px-2 py-1.5 text-xs font-bold text-ink transition hover:border-cobalt hover:bg-cobalt-soft hover:text-cobalt-dark"
-                    >
-                      {rx.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
           {match.status === 'finished' && (
             <button
               type="button"
